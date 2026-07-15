@@ -9,6 +9,7 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -19,19 +20,8 @@ import {
   useRemoveFriend,
 } from '../../hooks/useFriends';
 import { useAuthStore } from '../../store/authStore';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  warning: '#F59E0B',
-  danger: '#EF4444',
-};
+import { PageHeader } from '../../ui/PageHeader';
+import { THEME, UI } from '../../ui/theme';
 
 export default function FriendsScreen() {
   const [searchEmail, setSearchEmail] = useState('');
@@ -43,8 +33,8 @@ export default function FriendsScreen() {
   const currentUserId = currentUser?.id;
 
   // React Query endpoints
-  const { data: friendsList, isLoading: friendsLoading, refetch: refetchFriends } = useFriendsList();
-  const { data: pendingRequests, isLoading: pendingLoading, refetch: refetchPending } = usePendingFriends();
+  const { data: friendsList, isLoading: friendsLoading, isRefetching: friendsRefreshing, refetch: refetchFriends } = useFriendsList();
+  const { data: pendingRequests, isLoading: pendingLoading, isRefetching: pendingRefreshing, refetch: refetchPending } = usePendingFriends();
 
   const sendRequestMutation = useSendFriendRequest();
   const respondRequestMutation = useRespondFriendRequest();
@@ -158,18 +148,26 @@ export default function FriendsScreen() {
     );
   };
 
-  const isRefreshing = friendsLoading || pendingLoading;
+  const isRefreshing = friendsRefreshing || pendingRefreshing;
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ paddingBottom: 30 }}
-      onScrollEndDrag={() => {
-        refetchFriends();
-        refetchPending();
-      }}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={() => {
+            refetchFriends();
+            refetchPending();
+          }}
+          tintColor={THEME.accent}
+          colors={[THEME.accent]}
+          progressBackgroundColor={THEME.card}
+        />
+      }
     >
-      <Text style={styles.header}>Friends</Text>
+      <PageHeader title="Friends" subtitle="People you split and settle with" style={{ marginHorizontal: -16 }} />
 
       {/* Add Friend Input Card */}
       <View style={styles.searchCard}>
@@ -274,7 +272,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: THEME.background,
     paddingHorizontal: 16,
-    paddingTop: 50,
   },
   header: {
     fontSize: 24,
@@ -314,6 +311,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.border,
     padding: 8,
     alignItems: 'center',
+    marginTop: UI.sectionGap,
     marginBottom: 20,
   },
   input: {

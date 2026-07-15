@@ -2,11 +2,7 @@ import React, { useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
-
-const THEME = {
-  background: '#0F0F1A',
-  accent: '#14B8A6',
-};
+import { THEME } from '../ui/theme';
 
 export default function IndexScreen() {
   const router = useRouter();

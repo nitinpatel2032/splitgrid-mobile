@@ -11,16 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-};
+import { THEME } from '../../ui/theme';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');

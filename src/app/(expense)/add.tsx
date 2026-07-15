@@ -16,18 +16,8 @@ import { api } from '../../services/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import * as ImagePicker from 'expo-image-picker';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  warning: '#F59E0B',
-};
+import { currencySymbol } from '../../utils/currency';
+import { THEME } from '../../ui/theme';
 
 export default function AddExpenseScreen() {
   const params = useLocalSearchParams();
@@ -108,6 +98,7 @@ export default function AddExpenseScreen() {
   });
 
   const selectedGroup = groups?.find((g: any) => g._id === selectedGroupId);
+  const selectedCurrency = groupDetails?.baseCurrency || selectedGroup?.baseCurrency || 'INR';
   const isSingleMemberGroup = selectedGroup ? selectedGroup.memberCount <= 1 : false;
 
   const members = groupDetails?.members || [];
@@ -199,12 +190,12 @@ export default function AddExpenseScreen() {
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             base64: true,
-            quality: 0.5,
+            quality: 0.8,
           })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             base64: true,
-            quality: 0.5,
+            quality: 0.8,
           });
 
       if (result.canceled) return;
@@ -216,7 +207,10 @@ export default function AddExpenseScreen() {
       }
 
       setUploadingReceipt(true);
-      const base64Data = `data:image/jpeg;base64,${asset.base64}`;
+      const mimeType = asset.mimeType && ['image/jpeg', 'image/png', 'image/webp'].includes(asset.mimeType)
+        ? asset.mimeType
+        : 'image/jpeg';
+      const base64Data = `data:${mimeType};base64,${asset.base64}`;
 
       // Upload to backend
       const { data } = await api.post('/receipts/upload', { image: base64Data });
@@ -224,28 +218,24 @@ export default function AddExpenseScreen() {
       setReceiptUrl(uploadedUrl);
       setUploadingReceipt(false);
 
-      // Trigger simulator OCR
+      // Run real OCR on the uploaded receipt
       setScanningReceipt(true);
-      setTimeout(() => {
-        setScanningReceipt(false);
-        const MOCK_RECEIPTS = [
-          { description: 'Starbucks Coffee', amount: '480.00', category: 'dining' },
-          { description: 'Uber Ride City Center', amount: '350.00', category: 'travel' },
-          { description: 'McDonalds Dinner', amount: '620.00', category: 'dining' },
-          { description: 'Groceries supermarket', amount: '1250.00', category: 'groceries' },
-          { description: 'Movie tickets IMAX', amount: '780.00', category: 'entertainment' },
-        ];
-        const randomItem = MOCK_RECEIPTS[Math.floor(Math.random() * MOCK_RECEIPTS.length)];
-        setDescription(randomItem.description);
-        setAmountStr(randomItem.amount);
-        setCategory(randomItem.category);
-        setDate(new Date());
+      const scanResponse = await api.post('/receipts/scan', { image: base64Data }, { timeout: 120000 });
+      const scan = scanResponse.data.data;
 
-        Alert.alert(
-          'Receipt Scanned! 📄',
-          `Auto-detected:\n• Merchant: ${randomItem.description}\n• Amount: ₹${randomItem.amount}\n• Category: ${randomItem.category.toUpperCase()}`
-        );
-      }, 1500);
+      setDescription(scan.description || 'Scanned receipt');
+      if (typeof scan.amount === 'number' && scan.amount > 0) setAmountStr(scan.amount.toFixed(2));
+      setCategory(scan.category || 'other');
+      setDate(new Date());
+      setScanningReceipt(false);
+
+      Alert.alert(
+        scan.amount ? 'Receipt Scanned' : 'Receipt Partially Scanned',
+        `Merchant: ${scan.description || 'Not detected'}\n` +
+        `Amount: ${scan.amount ? `${currencySymbol(selectedCurrency)}${scan.amount.toFixed(2)}` : 'Not detected — enter manually'}\n` +
+        `Category: ${(scan.category || 'other').toUpperCase()}\n` +
+        `OCR confidence: ${scan.confidence || 0}%`
+      );
 
     } catch (err: any) {
       setUploadingReceipt(false);
@@ -318,7 +308,7 @@ export default function AddExpenseScreen() {
       if (sumMinor !== amountMinor) {
         Alert.alert(
           'Sum Mismatch',
-          `The sum of individual amounts (₹${(sumMinor / 100).toFixed(2)}) must exactly equal the total cost (₹${val.toFixed(2)})`
+          `The sum of individual amounts (${currencySymbol(selectedCurrency)}${(sumMinor / 100).toFixed(2)}) must exactly equal the total cost (${currencySymbol(selectedCurrency)}${val.toFixed(2)})`
         );
         return;
       }
@@ -355,7 +345,7 @@ export default function AddExpenseScreen() {
         groupId: selectedGroupId,
         description: description.trim(),
         totalAmount: amountMinor,
-        currency: 'INR',
+        currency: selectedCurrency,
         date: date.toISOString(),
         category: category,
         splitMethod: splitType.toLowerCase(),
@@ -374,10 +364,18 @@ export default function AddExpenseScreen() {
         Alert.alert('Success', 'Expense logged successfully!');
       }
 
-      queryClient.invalidateQueries({ queryKey: ['groups'] });
-      queryClient.invalidateQueries({ queryKey: ['group-details', selectedGroupId] });
-      queryClient.invalidateQueries({ queryKey: ['expense', paramExpenseId] });
-      queryClient.invalidateQueries({ queryKey: ['expense-to-edit', paramExpenseId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['group', selectedGroupId] }),
+        queryClient.invalidateQueries({ queryKey: ['group-details', selectedGroupId] }),
+        queryClient.invalidateQueries({ queryKey: ['group-balances', selectedGroupId] }),
+        ...(paramExpenseId
+          ? [
+              queryClient.invalidateQueries({ queryKey: ['expense', paramExpenseId] }),
+              queryClient.invalidateQueries({ queryKey: ['expense-to-edit', paramExpenseId] }),
+            ]
+          : []),
+      ]);
 
       router.back();
     } catch (error: any) {
@@ -443,7 +441,7 @@ export default function AddExpenseScreen() {
           onChangeText={setDescription}
         />
 
-        <Text style={styles.label}>Total Cost (₹)</Text>
+        <Text style={styles.label}>Total Cost ({currencySymbol(selectedCurrency)})</Text>
         <TextInput
           style={styles.input}
           placeholder="0.00"
@@ -713,7 +711,7 @@ export default function AddExpenseScreen() {
                             </Text>
                             {isSelected && perPersonShare > 0 && (
                               <Text style={styles.perPersonCost}>
-                                ₹{perPersonShare.toFixed(2)}
+                                {currencySymbol(selectedCurrency)}{perPersonShare.toFixed(2)}
                               </Text>
                             )}
                           </TouchableOpacity>
@@ -734,7 +732,7 @@ export default function AddExpenseScreen() {
                             {m.id === currentUserId ? 'You' : m.name || 'Member'}
                           </Text>
                           <View style={styles.memberInputContainer}>
-                            <Text style={styles.currencySymbol}>₹</Text>
+                            <Text style={styles.currencySymbol}>{currencySymbol(selectedCurrency)}</Text>
                             <TextInput
                               style={styles.memberTextInput}
                               placeholder="0.00"

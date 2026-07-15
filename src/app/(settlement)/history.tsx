@@ -4,29 +4,17 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSettlementHistory } from '../../hooks/useExpenses';
 import { useAuthStore } from '../../store/authStore';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  danger: '#EF4444',
-  warning: '#F59E0B',
-};
+import { currencySymbol } from '../../utils/currency';
+import { THEME } from '../../ui/theme';
 
 const METHOD_ICON: Record<string, string> = {
   cash: '💵',
-  upi: '📲',
+  upi: '📱',
   bank_transfer: '🏦',
 };
 
@@ -38,9 +26,9 @@ const METHOD_LABEL: Record<string, string> = {
 
 export default function SettlementHistoryScreen() {
   const params = useLocalSearchParams();
-  const router = useRouter();
   const groupId = params.groupId as string | undefined;
-  const groupName = params.groupName as string | undefined;
+  const groupCurrency = (params.currency as string) || 'INR';
+  const groupCurrencySymbol = currencySymbol(groupCurrency);
 
   const currentUser = useAuthStore((state) => state.user);
   const { data: settlements, isLoading, refetch } = useSettlementHistory(groupId);
@@ -80,7 +68,7 @@ export default function SettlementHistoryScreen() {
 
           {/* Amount */}
           <Text style={[styles.amount, { color: isISent ? THEME.danger : THEME.success }]}>
-            {isISent ? '-' : '+'}₹{(item.amount / 100).toFixed(2)}
+            {isISent ? '-' : '+'}{currencySymbol(item.currency)}{(item.amount / 100).toFixed(2)}
           </Text>
         </View>
 
@@ -97,18 +85,6 @@ export default function SettlementHistoryScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backBtnText}>←</Text>
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.headerTitle}>Settlement History</Text>
-          {groupName && <Text style={styles.headerSub}>{groupName}</Text>}
-        </View>
-        <View style={{ width: 36 }} />
-      </View>
-
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={THEME.accent} />
@@ -137,7 +113,7 @@ export default function SettlementHistoryScreen() {
                 <View style={styles.summaryItem}>
                   <Text style={styles.summaryLabel}>Payments</Text>
                   <Text style={[styles.summaryVal, { color: THEME.danger }]}>
-                    -₹{(
+                    -{groupCurrencySymbol}{(
                       settlements
                         .filter((s) => s.sender.email === currentUser?.email || s.sender.id === currentUser?.id)
                         .reduce((acc, s) => acc + s.amount, 0) / 100
@@ -148,7 +124,7 @@ export default function SettlementHistoryScreen() {
                 <View style={styles.summaryItem}>
                   <Text style={styles.summaryLabel}>Received</Text>
                   <Text style={[styles.summaryVal, { color: THEME.success }]}>
-                    +₹{(
+                    +{groupCurrencySymbol}{(
                       settlements
                         .filter((s) => s.receiver.email === currentUser?.email || s.receiver.id === currentUser?.id)
                         .reduce((acc, s) => acc + s.amount, 0) / 100
@@ -166,26 +142,6 @@ export default function SettlementHistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 52,
-    paddingBottom: 16,
-    backgroundColor: THEME.card,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  backBtnText: { color: THEME.accent, fontSize: 22, fontWeight: 'bold' },
-  headerTitle: { color: THEME.text, fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
-  headerSub: { color: THEME.textMuted, fontSize: 12, textAlign: 'center', marginTop: 2 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { color: THEME.textMuted, marginTop: 12, fontSize: 15 },
   listContent: { padding: 16, paddingBottom: 32 },

@@ -18,10 +18,13 @@ export function useGroupDetails(groupId: string) {
   return useQuery({
     queryKey: ['group', groupId],
     queryFn: async () => {
-      const { data } = await api.get(`/groups/${groupId}`);
+      const { data } = await api.get(`/groups/${groupId}`, { timeout: 15000 });
       return data.data;
     },
     enabled: !!groupId,
+    retry: 1,
+    refetchOnMount: 'always',
+    refetchOnReconnect: true,
   });
 }
 

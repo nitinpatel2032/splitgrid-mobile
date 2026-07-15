@@ -3,16 +3,7 @@ import { Tabs } from 'expo-router';
 import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-};
+import { THEME, UI } from '../../ui/theme';
 
 function NotificationBadge({ count }: { count: number }) {
   if (count === 0) return null;
@@ -60,7 +51,7 @@ export default function TabLayout() {
           backgroundColor: THEME.card,
           borderTopColor: THEME.border,
           borderTopWidth: 1,
-          height: 60,
+          height: UI.tabBarHeight,
           paddingBottom: 8,
           paddingTop: 8,
         },
@@ -88,6 +79,15 @@ export default function TabLayout() {
           title: 'Friends',
           tabBarIcon: ({ color }) => (
             <Text style={{ color, fontSize: 20, fontWeight: 'bold' }}>👤</Text>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          title: 'Spending',
+          tabBarIcon: ({ color }) => (
+            <Text style={{ color, fontSize: 20, fontWeight: 'bold' }}>▥</Text>
           ),
         }}
       />

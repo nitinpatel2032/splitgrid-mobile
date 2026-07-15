@@ -14,19 +14,8 @@ import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { useGroupInvitations, useRespondGroupInvitation } from '../../hooks/useExpenses';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  warning: '#F59E0B',
-  danger: '#EF4444',
-};
+import { PageHeader } from '../../ui/PageHeader';
+import { THEME } from '../../ui/theme';
 
 export default function DashboardScreen() {
   const user = useAuthStore((state) => state.user);
@@ -45,19 +34,9 @@ export default function DashboardScreen() {
   const { data: groupInvitations, refetch: refetchInvitations } = useGroupInvitations();
   const respondInvitationMutation = useRespondGroupInvitation();
 
-  const { data: analytics, refetch: refetchAnalytics } = useQuery({
-    queryKey: ['user-analytics'],
-    queryFn: async () => {
-      const { data } = await api.get('/users/me/analytics');
-      return data.data;
-    },
-    enabled: !!user,
-  });
-
   useEffect(() => {
     refetchGroups();
     refetchInvitations();
-    refetchAnalytics();
   }, []);
 
   const handleRespondInvitation = (membershipId: string, action: 'accept' | 'reject') => {
@@ -68,7 +47,6 @@ export default function DashboardScreen() {
           Alert.alert('Success', `Group invitation ${action}ed!`);
           refetchGroups();
           refetchInvitations();
-          refetchAnalytics();
         },
         onError: (err: any) => {
           Alert.alert('Error', err.message || 'Failed to respond to invitation');
@@ -134,27 +112,26 @@ export default function DashboardScreen() {
   return (
     <View style={styles.container}>
       {/* Upper Profile and Quick Info Bar */}
-      <View style={styles.topBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.welcomeText}>Hello,</Text>
-          <Text style={styles.userName}>{user?.name || 'Nitin'}</Text>
-        </View>
-        <TouchableOpacity style={styles.quickSplitIconBtn} onPress={() => router.push('/bill-splitter')}>
-          <Text style={{ fontSize: 13, fontWeight: 'bold', color: THEME.accent }}>🧮 Quick Split</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.profileCircle, { marginLeft: 12 }]} onPress={() => router.push('/profile')}>
-          <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>
-            {user?.name ? user.name.substring(0, 1).toUpperCase() : 'N'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <PageHeader
+        title={`Hello, ${user?.name || 'Nitin'}`}
+        subtitle="Your shared expenses at a glance"
+        right={(
+          <View style={styles.topBarRight}>
+            <TouchableOpacity style={styles.quickSplitIconBtn} onPress={() => router.push('/bill-splitter')}>
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.accent }}>Quick Split</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.profileCircle} onPress={() => router.push('/profile')}>
+              <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>{user?.name ? user.name.substring(0, 1).toUpperCase() : 'N'}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         onScrollEndDrag={() => {
           refetchGroups();
           refetchInvitations();
-          refetchAnalytics();
         }}
       >
         {/* Pending Group Invitations */}
@@ -223,61 +200,6 @@ export default function DashboardScreen() {
             <Text style={styles.settlementLinkText}>🧾 View Settlement History</Text>
           </TouchableOpacity>
         </View>
-
-        {/* Unified Spending Analysis Card */}
-        {analytics && analytics.totalPersonalSpending > 0 && (
-          <View style={[styles.summaryCard, { marginTop: 16 }]}>
-            <Text style={styles.summaryTitle}>Monthly Personal Spending 📊</Text>
-            <Text style={styles.summaryValueText}>
-              ₹{(analytics.totalPersonalSpending / 100).toFixed(2)}
-            </Text>
-            
-            <Text style={[styles.analyticsSubHeader, { marginTop: 12, marginBottom: 8 }]}>
-              Spending by Category
-            </Text>
-            {analytics.categoryBreakdown?.map((item: any) => {
-              const CATEGORY_LABELS: Record<string, string> = {
-                dining: 'Food 🍔',
-                travel: 'Travel ✈️',
-                groceries: 'Groceries 🛒',
-                rent: 'Rent 🏠',
-                entertainment: 'Entertainment 🍿',
-                other: 'Other 📦',
-              };
-              const label = CATEGORY_LABELS[item.category] || item.category;
-              return (
-                <View key={item.category} style={{ marginBottom: 10 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 2 }}>
-                    <Text style={{ color: THEME.text, fontSize: 12, fontWeight: '500' }}>{label}</Text>
-                    <Text style={{ color: THEME.textMuted, fontSize: 11 }}>
-                      ₹{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
-                    </Text>
-                  </View>
-                  <View style={styles.barBg}>
-                    <View style={[styles.barFill, { width: `${item.percentage}%`, backgroundColor: THEME.accent }]} />
-                  </View>
-                </View>
-              );
-            })}
-
-            {/* Monthly Trend List */}
-            {analytics.monthlyTrend && analytics.monthlyTrend.length > 0 && (
-              <>
-                <Text style={[styles.analyticsSubHeader, { marginTop: 12, marginBottom: 8 }]}>
-                  Monthly Trend
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row' }}>
-                  {analytics.monthlyTrend.map((item: any) => (
-                    <View key={item.month} style={styles.trendBox}>
-                      <Text style={styles.trendMonth}>{item.month}</Text>
-                      <Text style={styles.trendVal}>₹{(item.amount / 100).toFixed(0)}</Text>
-                    </View>
-                  ))}
-                </ScrollView>
-              </>
-            )}
-          </View>
-        )}
 
         {/* Groups List */}
         <View style={styles.sectionHeader}>
@@ -588,50 +510,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     backgroundColor: 'rgba(20, 184, 166, 0.1)',
-  },
-  summaryValueText: {
-    color: THEME.text,
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  analyticsSubHeader: {
-    fontSize: 12,
-    color: THEME.textMuted,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  barBg: {
-    height: 6,
-    backgroundColor: THEME.background,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: 6,
-    borderRadius: 3,
-  },
-  trendBox: {
-    backgroundColor: THEME.background,
-    borderColor: THEME.border,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 10,
-    marginRight: 8,
-    minWidth: 80,
-    alignItems: 'center',
-  },
-  trendMonth: {
-    color: THEME.textMuted,
-    fontSize: 10,
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
-  },
-  trendVal: {
-    color: THEME.accent,
-    fontSize: 13,
-    fontWeight: 'bold',
-    marginTop: 4,
   },
 });

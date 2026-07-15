@@ -14,18 +14,7 @@ import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  danger: '#EF4444',
-  success: '#10B981',
-};
+import { THEME } from '../ui/theme';
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'];
 
@@ -564,7 +553,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   header: {
     alignItems: 'center',
-    paddingTop: 56,
+    paddingTop: 24,
     paddingBottom: 28,
     borderBottomWidth: 1,
     borderBottomColor: THEME.border,

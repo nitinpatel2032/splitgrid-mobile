@@ -11,16 +11,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { api } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-};
+import { THEME } from '../../ui/theme';
 
 export default function VerifyEmailScreen() {
   const params = useLocalSearchParams();
@@ -40,13 +31,17 @@ export default function VerifyEmailScreen() {
     setLoading(true);
     try {
       const response = await api.post('/auth/verify-email', { email, code });
-      const { accessToken, refreshToken, user } = response.data.data;
+      const { accessToken, refreshToken, user, joinedGroupIds } = response.data.data;
 
       // Update Zustand Auth Store
       loginStore(user, accessToken, refreshToken);
       Alert.alert('Success', 'Email verified successfully! Welcome to SplitGrid.');
 
-      router.replace('/(tabs)/dashboard');
+      if (Array.isArray(joinedGroupIds) && joinedGroupIds.length === 1) {
+        router.replace(`/(group)/${joinedGroupIds[0]}`);
+      } else {
+        router.replace('/(tabs)/dashboard');
+      }
     } catch (error: any) {
       const errorMsg = error.response?.data?.error || error.message || 'Verification failed';
       Alert.alert('Error', errorMsg);

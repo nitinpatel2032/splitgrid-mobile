@@ -9,36 +9,108 @@ import {
   Share,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  warning: '#F59E0B',
-};
+import { currencySymbol, formatMoney, SUPPORTED_CURRENCIES, SupportedCurrency } from '../utils/currency';
+import { THEME } from '../ui/theme';
 
 export default function BillSplitterScreen() {
-  const router = useRouter();
-
   const [billAmount, setBillAmount] = useState('');
   const [taxPercent, setTaxPercent] = useState('0');
-  const [tipPercent, setTipPercent] = useState('10');
   const [numPeople, setNumPeople] = useState(2);
+  const [currency, setCurrency] = useState<SupportedCurrency>('INR');
+  const [storedValue, setStoredValue] = useState<number | null>(null);
+  const [pendingOperator, setPendingOperator] = useState<string | null>(null);
+  const [replaceAmount, setReplaceAmount] = useState(false);
+  const [calculationExpression, setCalculationExpression] = useState('');
+  const [completedCalculation, setCompletedCalculation] = useState('');
+  const [showCalculator, setShowCalculator] = useState(false);
+
+  const calculate = (left: number, right: number, operator: string) => {
+    if (operator === '+') return left + right;
+    if (operator === '-') return left - right;
+    if (operator === '×') return left * right;
+    if (operator === '÷') return right === 0 ? left : left / right;
+    return right;
+  };
+
+  const handleCalculatorKey = (key: string) => {
+    if (/^\d+$/.test(key)) {
+      setCalculationExpression((current) =>
+        replaceAmount && storedValue === null ? key : `${current}${key}`
+      );
+      if (replaceAmount && storedValue === null) setCompletedCalculation('');
+      setBillAmount((current) => (replaceAmount || current === '0' ? key : `${current}${key}`));
+      setReplaceAmount(false);
+      return;
+    }
+
+    if (key === '.') {
+      setCalculationExpression((current) => {
+        if (replaceAmount && storedValue === null) return '0.';
+        const currentOperand = current.split(/[+\-×÷]/).pop() || '';
+        return currentOperand.includes('.') ? current : `${current}${currentOperand ? '.' : '0.'}`;
+      });
+      if (replaceAmount && storedValue === null) setCompletedCalculation('');
+      setBillAmount((current) => {
+        if (replaceAmount) return '0.';
+        return current.includes('.') ? current : `${current || '0'}.`;
+      });
+      setReplaceAmount(false);
+      return;
+    }
+
+    if (key === 'C') {
+      setBillAmount('');
+      setStoredValue(null);
+      setPendingOperator(null);
+      setReplaceAmount(false);
+      setCalculationExpression('');
+      setCompletedCalculation('');
+      return;
+    }
+
+    if (key === '⌫') {
+      if (!replaceAmount) {
+        setBillAmount((current) => current.slice(0, -1));
+        setCalculationExpression((current) => current.slice(0, -1));
+      }
+      return;
+    }
+
+    const currentValue = parseFloat(billAmount) || 0;
+    if (key === '=') {
+      if (storedValue !== null && pendingOperator) {
+        const result = Number(calculate(storedValue, currentValue, pendingOperator).toFixed(2));
+        setBillAmount(String(result));
+        setCompletedCalculation(`${calculationExpression}=${result}`);
+        setStoredValue(null);
+        setPendingOperator(null);
+        setReplaceAmount(true);
+      }
+      return;
+    }
+
+    if (['+', '-', '×', '÷'].includes(key)) {
+      const nextValue = storedValue !== null && pendingOperator && !replaceAmount
+        ? calculate(storedValue, currentValue, pendingOperator)
+        : currentValue;
+      setBillAmount(String(Number(nextValue.toFixed(2))));
+      setStoredValue(nextValue);
+      setPendingOperator(key);
+      setReplaceAmount(true);
+      setCalculationExpression((current) => {
+        const start = current || String(currentValue);
+        return /[+\-×÷]$/.test(start) ? `${start.slice(0, -1)}${key}` : `${start}${key}`;
+      });
+      setCompletedCalculation('');
+    }
+  };
 
   // Computations
   const base = parseFloat(billAmount) || 0;
   const taxRate = parseFloat(taxPercent) || 0;
-  const tipRate = parseFloat(tipPercent) || 0;
 
   const taxAmount = base * (taxRate / 100);
-  const tipAmount = base * (tipRate / 100);
-  const totalAmount = base + taxAmount + tipAmount;
+  const totalAmount = base + taxAmount;
   const shareAmount = numPeople > 0 ? totalAmount / numPeople : 0;
 
   const handleShare = async () => {
@@ -47,14 +119,15 @@ export default function BillSplitterScreen() {
       return;
     }
 
-    const message = `SplitGrid Quick Bill Split 🧮\n\n` +
-      `• Base Bill: ₹${base.toFixed(2)}\n` +
-      `• Tax (${taxPercent}%): ₹${taxAmount.toFixed(2)}\n` +
-      `• Tip (${tipPercent}%): ₹${tipAmount.toFixed(2)}\n` +
+    const calculationLine = completedCalculation || `${base}`;
+    const message = `SplitGrid Bill Calculation (${currency}) 🧮\n\n` +
+      `• Calculation: ${calculationLine}\n` +
+      `• Amount: ${formatMoney(base, currency)}\n` +
+      `• Tax (${taxPercent}%): ${formatMoney(taxAmount, currency)}\n` +
       `-----------------------------\n` +
-      `• Total Amount: ₹${totalAmount.toFixed(2)}\n` +
-      `• Members count: ${numPeople} people\n` +
-      `• Share per member: ₹${shareAmount.toFixed(2)} each\n\n` +
+      `• Total: ${formatMoney(base, currency)} + ${formatMoney(taxAmount, currency)} = ${formatMoney(totalAmount, currency)}\n` +
+      `• Split between: ${numPeople} people\n` +
+      `• Per person: ${formatMoney(totalAmount, currency)} ÷ ${numPeople} = ${formatMoney(shareAmount, currency)}\n\n` +
       `Shared via SplitGrid.`;
 
     try {
@@ -69,64 +142,73 @@ export default function BillSplitterScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backText}>◀ Go Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Quick Split 🧮</Text>
-      </View>
-
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
-          <Text style={styles.label}>Bill Base Amount (₹)</Text>
+          <Text style={styles.label}>Currency</Text>
+          <View style={styles.currencyRow}>
+            {SUPPORTED_CURRENCIES.map((item) => (
+              <TouchableOpacity key={item} style={[styles.currencyButton, currency === item && styles.currencyButtonActive]} onPress={() => setCurrency(item)}>
+                <Text style={[styles.currencyButtonText, currency === item && styles.currencyButtonTextActive]}>{currencySymbol(item)} {item}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.label}>Amount ({currencySymbol(currency)})</Text>
           <TextInput
             style={styles.input}
             placeholder="0.00"
             placeholderTextColor={THEME.textMuted}
-            keyboardType="decimal-pad"
-            value={billAmount}
-            onChangeText={setBillAmount}
+            showSoftInputOnFocus={false}
+            value={completedCalculation || calculationExpression || billAmount}
+            onFocus={() => setShowCalculator(true)}
+            onPressIn={() => setShowCalculator(true)}
+            caretHidden
           />
 
-          <View style={styles.splitRow}>
-            <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.label}>Tax (%)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="0"
-                placeholderTextColor={THEME.textMuted}
-                keyboardType="numeric"
-                value={taxPercent}
-                onChangeText={setTaxPercent}
-              />
-            </View>
-            <View style={{ flex: 1, marginLeft: 8 }}>
-              <Text style={styles.label}>Tip (%)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="10"
-                placeholderTextColor={THEME.textMuted}
-                keyboardType="numeric"
-                value={tipPercent}
-                onChangeText={setTipPercent}
-              />
-            </View>
-          </View>
-
-          {/* Quick Tip selectors */}
-          <View style={styles.tipRow}>
-            {['0', '5', '10', '15', '20'].map((val) => (
-              <TouchableOpacity
-                key={val}
-                style={[styles.tipBtn, tipPercent === val && styles.tipBtnActive]}
-                onPress={() => setTipPercent(val)}
-              >
-                <Text style={[styles.tipBtnText, tipPercent === val && styles.tipBtnTextActive]}>
-                  {val}%
-                </Text>
-              </TouchableOpacity>
+          {showCalculator && <View style={styles.calculator}>
+            {[
+              ['C', '⌫', '÷', '×'],
+              ['7', '8', '9', '-'],
+              ['4', '5', '6', '+'],
+              ['1', '2', '3', '='],
+              ['00', '0', '.', 'Done'],
+            ].map((row, rowIndex) => (
+              <View key={rowIndex} style={styles.calculatorRow}>
+                {row.map((key, keyIndex) => (
+                  <TouchableOpacity
+                    key={`${key}-${keyIndex}`}
+                    style={[
+                      styles.calculatorKey,
+                      ['+', '-', '×', '÷'].includes(key) && styles.operatorKey,
+                      pendingOperator === key && styles.operatorKeyActive,
+                      (key === '=' || key === 'Done') && styles.equalsKey,
+                      key === 'C' && styles.clearKey,
+                    ]}
+                    onPress={() => {
+                      if (key === 'Done') {
+                        handleCalculatorKey('=');
+                        setShowCalculator(false);
+                      } else {
+                        handleCalculatorKey(key);
+                      }
+                    }}
+                  >
+                    <Text style={styles.calculatorKeyText}>{key}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             ))}
-          </View>
+          </View>}
+
+          <Text style={styles.label}>Tax (%)</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="0"
+            placeholderTextColor={THEME.textMuted}
+            keyboardType="numeric"
+            value={taxPercent}
+            onChangeText={setTaxPercent}
+          />
 
           {/* Number of People Counter */}
           <Text style={styles.label}>Split Between</Text>
@@ -152,28 +234,23 @@ export default function BillSplitterScreen() {
           <Text style={styles.resultHeader}>Breakdown Summary</Text>
 
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Base Amount</Text>
-            <Text style={styles.summaryValue}>₹{base.toFixed(2)}</Text>
+            <Text style={styles.summaryLabel}>Amount</Text>
+            <Text style={styles.summaryValue}>{formatMoney(base, currency)}</Text>
           </View>
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Tax Amount ({taxPercent}%)</Text>
-            <Text style={styles.summaryValue}>₹{taxAmount.toFixed(2)}</Text>
-          </View>
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Tip Amount ({tipPercent}%)</Text>
-            <Text style={styles.summaryValue}>₹{tipAmount.toFixed(2)}</Text>
+            <Text style={styles.summaryValue}>{formatMoney(taxAmount, currency)}</Text>
           </View>
 
           <View style={[styles.summaryRow, styles.dividerRow]}>
             <Text style={styles.totalLabel}>Grand Total</Text>
-            <Text style={styles.totalValue}>₹{totalAmount.toFixed(2)}</Text>
+            <Text style={styles.totalValue}>{formatMoney(totalAmount, currency)}</Text>
           </View>
 
           <View style={styles.shareBoxContainer}>
             <Text style={styles.shareLabel}>Individual Share</Text>
-            <Text style={styles.shareValue}>₹{shareAmount.toFixed(2)}</Text>
+            <Text style={styles.shareValue}>{formatMoney(shareAmount, currency)}</Text>
             <Text style={styles.shareSubtext}>each (for {numPeople} members)</Text>
           </View>
 
@@ -190,33 +267,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: THEME.background,
-    paddingTop: 48,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 16,
-  },
-  backBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  backText: {
-    color: THEME.accent,
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: THEME.text,
-    marginRight: 60,
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 24,
   },
   card: {
     backgroundColor: THEME.card,
@@ -243,34 +298,50 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 16,
   },
-  splitRow: {
-    flexDirection: 'row',
-  },
-  tipRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  tipBtn: {
-    flex: 1,
-    paddingVertical: 8,
+  currencyRow: { flexDirection: 'row', marginHorizontal: -4, marginBottom: 16 },
+  currencyButton: { flex: 1, marginHorizontal: 4, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: THEME.border, borderRadius: 8 },
+  currencyButtonActive: { borderColor: THEME.accent, backgroundColor: 'rgba(20, 184, 166, 0.12)' },
+  currencyButtonText: { color: THEME.textMuted, fontSize: 12, fontWeight: '700' },
+  currencyButtonTextActive: { color: THEME.accent },
+  calculator: {
+    backgroundColor: THEME.background,
     borderWidth: 1,
     borderColor: THEME.border,
-    borderRadius: 6,
+    borderRadius: 10,
+    padding: 6,
+    marginTop: -8,
+    marginBottom: 18,
+  },
+  calculatorRow: {
+    flexDirection: 'row',
+  },
+  calculatorKey: {
+    flex: 1,
+    height: 44,
+    margin: 3,
+    borderRadius: 8,
+    backgroundColor: THEME.card,
     alignItems: 'center',
-    marginHorizontal: 3,
+    justifyContent: 'center',
   },
-  tipBtnActive: {
-    borderColor: THEME.accent,
-    backgroundColor: 'rgba(20, 184, 166, 0.1)',
+  operatorKey: {
+    backgroundColor: 'rgba(20, 184, 166, 0.18)',
   },
-  tipBtnText: {
-    color: THEME.textMuted,
-    fontSize: 12,
-    fontWeight: 'bold',
+  operatorKeyActive: {
+    backgroundColor: THEME.accent,
+    borderWidth: 2,
+    borderColor: '#5EEAD4',
   },
-  tipBtnTextActive: {
-    color: THEME.accent,
+  equalsKey: {
+    backgroundColor: THEME.primary,
+  },
+  clearKey: {
+    backgroundColor: 'rgba(245, 158, 11, 0.22)',
+  },
+  calculatorKeyText: {
+    color: THEME.text,
+    fontSize: 18,
+    fontWeight: '700',
   },
   counterRow: {
     flexDirection: 'row',

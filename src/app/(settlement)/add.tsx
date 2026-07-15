@@ -7,28 +7,22 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  Image,
   Linking,
+  ScrollView,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '../../services/api';
 import { useQueryClient } from '@tanstack/react-query';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-};
+import QRCode from 'react-native-qrcode-svg';
+import { currencySymbol } from '../../utils/currency';
+import { THEME } from '../../ui/theme';
 
 export default function AddSettlementScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
   
   const toUpiId = (params.toUpiId as string) || '';
+  const currency = (params.currency as string) || 'INR';
 
   const debt = {
     from: (params.from as string) || 'u2',
@@ -40,7 +34,7 @@ export default function AddSettlementScreen() {
 
   const [amountStr, setAmountStr] = useState((debt.amount / 100).toFixed(2));
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'bank_transfer'>(
-    toUpiId ? 'upi' : 'cash'
+    toUpiId && currency === 'INR' ? 'upi' : 'cash'
   );
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
@@ -62,7 +56,7 @@ export default function AddSettlementScreen() {
         senderId: debt.from,
         receiverId: debt.to,
         amount: amountMinor,
-        currency: 'INR',
+        currency,
         paymentMethod,
         notes,
       });
@@ -83,7 +77,7 @@ export default function AddSettlementScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
       <View style={styles.card}>
         <View style={styles.transRow}>
           <Text style={styles.userLabel}>{debt.fromName}</Text>
@@ -103,7 +97,7 @@ export default function AddSettlementScreen() {
 
         <Text style={styles.label}>Payment Method</Text>
         <View style={styles.methodRow}>
-          {['cash', 'upi', 'bank_transfer'].map((method) => (
+          {(currency === 'INR' ? ['cash', 'upi', 'bank_transfer'] : ['cash', 'bank_transfer']).map((method) => (
             <TouchableOpacity
               key={method}
               style={[
@@ -133,21 +127,41 @@ export default function AddSettlementScreen() {
           onChangeText={setNotes}
         />
 
-        {paymentMethod === 'upi' && (
+        {paymentMethod === 'upi' && currency === 'INR' && (
           <View style={{ marginBottom: 12 }}>
             {toUpiId ? (
               (() => {
                 const currentAmount = parseFloat(amountStr) || 0;
                 const upiUrl = `upi://pay?pa=${toUpiId}&pn=${encodeURIComponent(debt.toName)}&am=${currentAmount.toFixed(2)}&cu=INR`;
-                const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUrl)}`;
-
                 return (
                   <View style={styles.upiContainer}>
-                    <Text style={styles.upiHintText}>Scan QR to pay {debt.toName}</Text>
-                    <Image
-                      source={{ uri: qrCodeUrl }}
-                      style={styles.qrCodeImage}
-                    />
+                    <View style={styles.brandRow}>
+                      <View style={styles.brandIcon}><Text style={styles.brandIconText}>SG</Text></View>
+                      <View>
+                        <Text style={styles.brandName}>SplitGrid</Text>
+                        <Text style={styles.brandTagline}>Secure UPI payment</Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.scanTitle}>Scan to pay</Text>
+                    <Text style={styles.payeeName}>{debt.toName}</Text>
+
+                    <View style={styles.qrFrame}>
+                      <QRCode
+                        value={upiUrl}
+                        size={210}
+                        color="#10101A"
+                        backgroundColor="#FFFFFF"
+                        ecl="H"
+                      />
+                      <View pointerEvents="none" style={styles.qrLogo}>
+                        <Text style={styles.qrLogoText}>SG</Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.paymentAmount}>{currencySymbol(currency)}{currentAmount.toFixed(2)}</Text>
+                    <Text style={styles.upiId}>{toUpiId}</Text>
+                    <Text style={styles.upiHintText}>Scan with any UPI app</Text>
                     <TouchableOpacity
                       style={styles.upiPayBtn}
                       onPress={() => {
@@ -179,7 +193,7 @@ export default function AddSettlementScreen() {
           )}
         </TouchableOpacity>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -187,7 +201,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: THEME.background,
+  },
+  contentContainer: {
     padding: 16,
+    paddingBottom: 36,
   },
   header: {
     fontSize: 24,
@@ -277,21 +294,61 @@ const styles = StyleSheet.create({
   },
   upiContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    backgroundColor: '#171725',
-    borderColor: '#292942',
+    padding: 18,
+    backgroundColor: '#12121E',
+    borderColor: THEME.primary,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 16,
     marginVertical: 12,
   },
-  qrCodeImage: {
-    width: 140,
-    height: 140,
-    marginBottom: 10,
-    backgroundColor: '#fff',
-    borderRadius: 6,
+  brandRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 18,
   },
+  brandIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.primary,
+    marginRight: 10,
+  },
+  brandIconText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13 },
+  brandName: { color: THEME.text, fontWeight: '800', fontSize: 16 },
+  brandTagline: { color: THEME.textMuted, fontSize: 10, marginTop: 1 },
+  scanTitle: { color: THEME.text, fontSize: 20, fontWeight: '800' },
+  payeeName: { color: THEME.textMuted, fontSize: 13, marginTop: 3, marginBottom: 14 },
+  qrFrame: {
+    width: 234,
+    height: 234,
+    padding: 12,
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  qrLogo: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    backgroundColor: THEME.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrLogoText: { color: '#FFFFFF', fontWeight: '900', fontSize: 10 },
+  paymentAmount: { color: THEME.text, fontSize: 26, fontWeight: '800', marginTop: 16 },
+  upiId: { color: THEME.accent, fontSize: 12, fontWeight: '600', marginTop: 3 },
   upiPayBtn: {
     backgroundColor: '#14B8A6',
     paddingVertical: 8,
@@ -305,10 +362,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   upiHintText: {
-    color: '#9CA3AF',
-    fontSize: 12,
+    color: THEME.textMuted,
+    fontSize: 11,
     textAlign: 'center',
-    marginBottom: 8,
-    fontStyle: 'italic',
+    marginTop: 8,
+    marginBottom: 10,
   },
 });

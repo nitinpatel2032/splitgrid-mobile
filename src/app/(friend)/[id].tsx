@@ -8,23 +8,11 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { useRemoveFriend } from '../../hooks/useFriends';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  danger: '#EF4444',
-  warning: '#F59E0B',
-};
+import { THEME } from '../../ui/theme';
 
 export default function FriendDetailScreen() {
   const params = useLocalSearchParams();
@@ -87,10 +75,7 @@ export default function FriendDetailScreen() {
 
   return (
     <ScrollView style={styles.container}>
-      {/* Back button */}
-      <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-        <Text style={styles.backBtnText}>← Back</Text>
-      </TouchableOpacity>
+      <Stack.Screen options={{ title: friendName || 'Friend' }} />
 
       {/* Profile Header */}
       <View style={styles.header}>
@@ -104,6 +89,18 @@ export default function FriendDetailScreen() {
             <Text style={styles.sourceBadgeText}>Shared Group Member</Text>
           </View>
         )}
+      </View>
+
+      <View style={styles.chatSection}>
+        <TouchableOpacity
+          style={styles.chatBtn}
+          onPress={() => router.push({
+            pathname: '/(friend)/chat',
+            params: { id: friendId, name: friendName, email: friendEmail },
+          })}
+        >
+          <Text style={styles.chatBtnText}>Chat with {friendName || 'Friend'}</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Shared Groups */}
@@ -157,12 +154,6 @@ export default function FriendDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
-  backBtn: {
-    paddingHorizontal: 20,
-    paddingTop: 56,
-    paddingBottom: 12,
-  },
-  backBtnText: { color: THEME.accent, fontSize: 16, fontWeight: '600' },
   header: {
     alignItems: 'center',
     paddingVertical: 28,
@@ -197,6 +188,9 @@ const styles = StyleSheet.create({
     borderColor: THEME.primary,
   },
   sourceBadgeText: { color: THEME.primary, fontSize: 12, fontWeight: 'bold' },
+  chatSection: { paddingHorizontal: 20, paddingTop: 18 },
+  chatBtn: { backgroundColor: THEME.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  chatBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   section: { padding: 20 },
   sectionTitle: {
     color: THEME.text,

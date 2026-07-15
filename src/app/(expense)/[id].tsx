@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   Alert,
   Image,
+  Modal,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { 
@@ -22,18 +23,17 @@ import {
   useReactToComment
 } from '../../hooks/useExpenses';
 import { useAuthStore } from '../../store/authStore';
+import { currencySymbol } from '../../utils/currency';
+import { THEME } from '../../ui/theme';
 
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  danger: '#EF4444',
-};
+const REACTION_EMOJIS = [
+  '👍', '👎', '❤️', '😍', '😂', '🤣',
+  '😅', '😁', '😇', '😎', '🤔', '😮',
+  '😢', '😭', '😡', '🤯', '😬', '😴',
+  '🎉', '🥳', '🔥', '💯', '⭐', '🚀',
+  '✅', '👀', '🙏', '🙌', '👏', '💪',
+  '🤝', '🤷', '🤦', '💡', '💸', '🤑',
+];
 
 export default function ExpenseDetailsScreen() {
   const params = useLocalSearchParams();
@@ -57,6 +57,7 @@ export default function ExpenseDetailsScreen() {
   const [newComment, setNewComment] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [reactionCommentId, setReactionCommentId] = useState<string | null>(null);
 
   // Check if current user logged this expense
   const isCreator = expenseData 
@@ -89,10 +90,13 @@ export default function ExpenseDetailsScreen() {
       amount: p.amountOwed || 0,
     })) || [],
     receiptUrl: expenseData.receiptUrl,
+    currency: expenseData.currency || 'INR',
   } : {
     ...fallbackExpense,
     receiptUrl: undefined,
+    currency: 'INR',
   };
+  const expenseCurrencySymbol = currencySymbol(resolvedExpense.currency);
 
   const resolvedComments = serverComments?.map((c: any) => ({
     id: c._id,
@@ -148,16 +152,7 @@ export default function ExpenseDetailsScreen() {
   };
 
   const handleShowEmojiPicker = (commentId: string) => {
-    const emojis = ['👍', '❤️', '😂', '😮', '💸', '🔥'];
-    Alert.alert(
-      'React to Comment',
-      'Select an emoji reaction:',
-      emojis.map((emoji) => ({
-        text: emoji,
-        onPress: () => handleToggleReaction(commentId, emoji),
-      })),
-      { cancelable: true }
-    );
+    setReactionCommentId(commentId);
   };
 
   const handleSaveEdit = (commentId: string) => {
@@ -202,7 +197,7 @@ export default function ExpenseDetailsScreen() {
     return (
       <View style={styles.splitRow}>
         <Text style={styles.splitUser}>{item.userName}</Text>
-        <Text style={styles.splitVal}>₹{(item.amount / 100).toFixed(2)}</Text>
+        <Text style={styles.splitVal}>{expenseCurrencySymbol}{(item.amount / 100).toFixed(2)}</Text>
       </View>
     );
   };
@@ -327,7 +322,7 @@ export default function ExpenseDetailsScreen() {
       {/* Banner */}
       <View style={styles.banner}>
         <Text style={styles.description}>{resolvedExpense.description}</Text>
-        <Text style={styles.amount}>₹{(resolvedExpense.amount / 100).toFixed(2)}</Text>
+        <Text style={styles.amount}>{expenseCurrencySymbol}{(resolvedExpense.amount / 100).toFixed(2)}</Text>
         <Text style={styles.meta}>
           Paid by {resolvedExpense.payerName} on {resolvedExpense.date}
         </Text>
@@ -423,6 +418,42 @@ export default function ExpenseDetailsScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      <Modal
+        visible={!!reactionCommentId}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReactionCommentId(null)}
+      >
+        <TouchableOpacity
+          style={styles.emojiModalOverlay}
+          activeOpacity={1}
+          onPress={() => setReactionCommentId(null)}
+        >
+          <View style={styles.emojiModalCard} onStartShouldSetResponder={() => true}>
+            <Text style={styles.emojiModalTitle}>React to comment</Text>
+            <Text style={styles.emojiModalSubtitle}>Choose an emoji</Text>
+            <View style={styles.emojiGrid}>
+              {REACTION_EMOJIS.map((emoji) => (
+                <TouchableOpacity
+                  key={emoji}
+                  style={styles.emojiOption}
+                  onPress={() => {
+                    const commentId = reactionCommentId;
+                    setReactionCommentId(null);
+                    if (commentId) handleToggleReaction(commentId, emoji);
+                  }}
+                >
+                  <Text style={styles.emojiOptionText}>{emoji}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity style={styles.emojiCancelButton} onPress={() => setReactionCommentId(null)}>
+              <Text style={styles.emojiCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </ScrollView>
   );
 }
@@ -432,6 +463,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: THEME.background,
   },
+  emojiModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  emojiModalCard: { width: '100%', maxWidth: 360, backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border, borderRadius: 16, padding: 18 },
+  emojiModalTitle: { color: THEME.text, fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  emojiModalSubtitle: { color: THEME.textMuted, fontSize: 12, textAlign: 'center', marginTop: 3, marginBottom: 14 },
+  emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  emojiOption: { width: '14%', aspectRatio: 1, margin: '1.3%', borderRadius: 10, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.background, alignItems: 'center', justifyContent: 'center' },
+  emojiOptionText: { fontSize: 22 },
+  emojiCancelButton: { marginTop: 12, paddingVertical: 10, alignItems: 'center' },
+  emojiCancelText: { color: THEME.textMuted, fontSize: 14, fontWeight: '700' },
   loadingContainer: {
     flex: 1,
     backgroundColor: THEME.background,

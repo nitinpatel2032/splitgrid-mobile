@@ -8,22 +8,16 @@ import {
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
-import { useNotifications, useMarkNotificationsRead } from '../../hooks/useExpenses';
+import {
+  useGroupInvitations,
+  useMarkNotificationsRead,
+  useNotifications,
+  useRespondGroupInvitation,
+} from '../../hooks/useExpenses';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  warning: '#F59E0B',
-  danger: '#EF4444',
-};
+import { PageHeader } from '../../ui/PageHeader';
+import { THEME } from '../../ui/theme';
 
 const TYPE_ICON: Record<string, string> = {
   expense_added: '💳',
@@ -31,6 +25,8 @@ const TYPE_ICON: Record<string, string> = {
   expense_deleted: '🗑️',
   settlement_recorded: '✅',
   group_invitation: '👥',
+  member_added: '👥',
+  friend_message: '💬',
   friend_request: '🤝',
   comment_added: '💬',
   default: '🔔',
@@ -54,9 +50,12 @@ export default function ActivityScreen() {
   const { data: notifications, isLoading, refetch } = useNotifications();
   const markAllReadMutation = useMarkNotificationsRead();
   const markOneMutation = useMarkSingleNotificationRead();
+  const { data: groupInvitations, refetch: refetchInvitations } = useGroupInvitations();
+  const respondInvitation = useRespondGroupInvitation();
 
   useEffect(() => {
     refetch();
+    refetchInvitations();
   }, []);
 
   const unreadCount = Array.isArray(notifications)
@@ -73,6 +72,12 @@ export default function ActivityScreen() {
       day: 'numeric',
       month: 'short',
     }) + ' · ' + rawTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const pendingInvitation = Array.isArray(groupInvitations)
+      ? groupInvitations.find((invitation: any) => invitation.membershipId === activity.entityId)
+      : undefined;
+    const isGroupInvitation = activityType === 'group_invitation'
+      || !!pendingInvitation
+      || (activityType === 'member_added' && /invited.+join/i.test(activity.description || ''));
 
     const handleTap = () => {
       if (!item.isRead) {
@@ -80,12 +85,24 @@ export default function ActivityScreen() {
       }
 
       // Navigate based on entity type and ID
-      if (activity.entityModel === 'Expense' && activity.entityId) {
+      if (isGroupInvitation) {
+        router.push('/(tabs)/dashboard');
+      } else if (activityType === 'friend_message' && activity.userId?._id) {
+        router.push({
+          pathname: '/(friend)/chat',
+          params: {
+            id: activity.userId._id,
+            name: activity.userId.name || 'Friend',
+          },
+        });
+      } else if (activity.entityModel === 'Expense' && activity.entityId) {
         router.push(`/(expense)/${activity.entityId}`);
       } else if (activity.groupId) {
         router.push(`/(group)/${activity.groupId}`);
-      } else if (activity.entityModel === 'Group' && activity.entityId) {
-        router.push(`/(group)/${activity.entityId}`);
+      } else if (activity.entityModel === 'Group') {
+        // Group activities may use entityId for a membership/invitation record.
+        // Without a real groupId, return to the groups list instead of opening an invalid route.
+        router.push('/(tabs)/dashboard');
       }
     };
 
@@ -118,6 +135,46 @@ export default function ActivityScreen() {
             {!item.isRead && (
               <Text style={styles.tapToRead}>Tap to mark as read</Text>
             )}
+            {pendingInvitation && (
+              <View style={styles.invitationActions}>
+                <TouchableOpacity
+                  style={styles.declineInviteButton}
+                  disabled={respondInvitation.isPending}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    respondInvitation.mutate(
+                      { membershipId: pendingInvitation.membershipId, action: 'reject' },
+                      { onSuccess: () => refetchInvitations() },
+                    );
+                  }}
+                >
+                  <Text style={styles.declineInviteText}>Decline</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.acceptInviteButton}
+                  disabled={respondInvitation.isPending}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    respondInvitation.mutate(
+                      { membershipId: pendingInvitation.membershipId, action: 'accept' },
+                      {
+                        onSuccess: () => {
+                          refetchInvitations();
+                          if (!item.isRead) markOneMutation.mutate(item._id);
+                          const invitedGroupId = pendingInvitation.group?._id || activity.groupId;
+                          if (invitedGroupId) router.push(`/(group)/${invitedGroupId}`);
+                          else router.push('/(tabs)/dashboard');
+                        },
+                      },
+                    );
+                  }}
+                >
+                  {respondInvitation.isPending
+                    ? <ActivityIndicator color="#FFFFFF" size="small" />
+                    : <Text style={styles.acceptInviteText}>Accept & Join</Text>}
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -126,15 +183,10 @@ export default function ActivityScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.header}>Activity</Text>
-          {unreadCount > 0 && (
-            <Text style={styles.unreadSubtitle}>{unreadCount} unread</Text>
-          )}
-        </View>
-        {unreadCount > 0 && (
+      <PageHeader
+        title="Activity"
+        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'You are all caught up'}
+        right={unreadCount > 0 ? (
           <TouchableOpacity
             style={styles.markReadBtn}
             onPress={() => markAllReadMutation.mutate(undefined)}
@@ -146,8 +198,8 @@ export default function ActivityScreen() {
               <Text style={styles.markReadText}>Mark All Read</Text>
             )}
           </TouchableOpacity>
-        )}
-      </View>
+        ) : undefined}
+      />
 
       {isLoading ? (
         <View style={styles.center}>
@@ -201,6 +253,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(99,102,241,0.3)',
   },
   markReadText: { color: THEME.primary, fontWeight: 'bold', fontSize: 12 },
+  invitationActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12, gap: 8 },
+  declineInviteButton: { borderWidth: 1, borderColor: THEME.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  declineInviteText: { color: THEME.textMuted, fontSize: 12, fontWeight: '700' },
+  acceptInviteButton: { minWidth: 100, alignItems: 'center', backgroundColor: THEME.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  acceptInviteText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { color: THEME.textMuted, marginTop: 12, fontSize: 15 },
   listContainer: { padding: 16, paddingBottom: 32 },

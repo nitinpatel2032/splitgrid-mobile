@@ -27,19 +27,8 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  success: '#10B981',
-  danger: '#EF4444',
-  warning: '#F59E0B',
-};
+import { currencySymbol } from '../../utils/currency';
+import { THEME } from '../../ui/theme';
 
 export default function GroupDetailsScreen() {
   const params = useLocalSearchParams();
@@ -54,7 +43,14 @@ export default function GroupDetailsScreen() {
   const [budgetValue, setBudgetValue] = useState('');
 
   // Fetch group data and balances via TanStack query
-  const { data: group, isLoading: groupLoading } = useGroupDetails(groupId);
+  const {
+    data: group,
+    isLoading: groupLoading,
+    isError: groupError,
+    error: groupErrorDetails,
+    refetch: refetchGroup,
+    isFetching: groupFetching,
+  } = useGroupDetails(groupId);
 
   useEffect(() => {
     if (group?.monthlyBudget !== undefined) {
@@ -124,6 +120,7 @@ export default function GroupDetailsScreen() {
       { from: 'u3', fromName: 'Priya Patel', to: 'u1', toName: 'Nitin (You)', amount: 7000 },
     ],
   };
+  const groupCurrencySymbol = currencySymbol(mockGroup.baseCurrency);
 
   // Sync switch state from server on first load
   const resolvedSimplifyDebts =
@@ -299,7 +296,7 @@ export default function GroupDetailsScreen() {
         return `
           <tr>
             <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: left;">${label}</td>
-            <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: 600;">₹${(amount / 100).toFixed(2)}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: 600;">${groupCurrencySymbol}${(amount / 100).toFixed(2)}</td>
             <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; color: #6B7280;">${percentage.toFixed(0)}%</td>
           </tr>
         `;
@@ -314,7 +311,7 @@ export default function GroupDetailsScreen() {
           <tr>
             <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: left; font-weight: 500;">${nb.name}</td>
             <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; color: #6B7280;">${statusText}</td>
-            <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: bold; color: ${valColor};">${symbol}₹${(nb.balance / 100).toFixed(2)}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: bold; color: ${valColor};">${symbol}${groupCurrencySymbol}${(nb.balance / 100).toFixed(2)}</td>
           </tr>
         `;
       }).join('');
@@ -325,7 +322,7 @@ export default function GroupDetailsScreen() {
           <tr>
             <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: left; font-weight: 500;">${debt.fromName}</td>
             <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; color: #6B7280;">owes</td>
-            <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: bold; color: #EF4444;">₹${(debt.amount / 100).toFixed(2)} to ${debt.toName}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: bold; color: #EF4444;">${groupCurrencySymbol}${(debt.amount / 100).toFixed(2)} to ${debt.toName}</td>
           </tr>
         `).join('');
 
@@ -335,7 +332,7 @@ export default function GroupDetailsScreen() {
           <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: left; font-weight: 500;">${exp.description}</td>
           <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: left; color: #4F46E5;">${CATEGORY_LABELS[exp.category] || exp.category}</td>
           <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: left; color: #4B5563;">${exp.payer}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: bold; color: #111827;">₹${(exp.amount / 100).toFixed(2)}</td>
+          <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: bold; color: #111827;">${groupCurrencySymbol}${(exp.amount / 100).toFixed(2)}</td>
         </tr>
       `).join('');
 
@@ -441,7 +438,7 @@ export default function GroupDetailsScreen() {
           <div class="stats-grid">
             <div class="stat-box">
               <p class="stat-label">Total Spending</p>
-              <p class="stat-value">₹${(mockGroup.totalSpending / 100).toFixed(2)}</p>
+              <p class="stat-value">${groupCurrencySymbol}${(mockGroup.totalSpending / 100).toFixed(2)}</p>
             </div>
             <div class="stat-box">
               <p class="stat-label">Members Count</p>
@@ -545,6 +542,24 @@ export default function GroupDetailsScreen() {
     );
   }
 
+  if (groupError || !group) {
+    const errorMessage = (groupErrorDetails as any)?.response?.data?.error
+      || (groupErrorDetails as any)?.message
+      || 'Unable to load this group.';
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.loadErrorTitle}>Could not load group</Text>
+        <Text style={styles.loadErrorText}>{errorMessage}</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={() => refetchGroup()} disabled={groupFetching}>
+          {groupFetching ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.retryButtonText}>Try Again</Text>}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.backToGroupsButton} onPress={() => router.replace('/(tabs)/dashboard')}>
+          <Text style={styles.backToGroupsText}>Back to Groups</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   const filteredExpenses = (mockGroup.expenses || []).filter((e: any) =>
     !expenseSearch.trim() ||
     (e.description || '').toLowerCase().includes(expenseSearch.toLowerCase()) ||
@@ -602,8 +617,8 @@ export default function GroupDetailsScreen() {
         </View>
       </View>
       <View style={styles.expenseRight}>
-        <Text style={styles.expenseAmount}>₹{(item.amount / 100).toFixed(2)}</Text>
-        <Text style={styles.expenseSubtext}>Your share: ₹{(item.myShare / 100).toFixed(2)}</Text>
+        <Text style={styles.expenseAmount}>{groupCurrencySymbol}{(item.amount / 100).toFixed(2)}</Text>
+        <Text style={styles.expenseSubtext}>Your share: {groupCurrencySymbol}{(item.myShare / 100).toFixed(2)}</Text>
       </View>
     </TouchableOpacity>
     );
@@ -668,7 +683,7 @@ export default function GroupDetailsScreen() {
           <View style={{ flex: 1, marginRight: 16 }}>
             <Text style={styles.settingsTitle}>Monthly Budget</Text>
             <Text style={styles.settingsSubtitle}>
-              Set a monthly spending limit (₹).
+              Set a monthly spending limit ({groupCurrencySymbol}).
             </Text>
             {!isAdmin && (
               <Text style={{ color: THEME.warning, fontSize: 10, marginTop: 4 }}>
@@ -875,7 +890,7 @@ export default function GroupDetailsScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>Total Spent</Text>
-            <Text style={styles.statValue}>₹{(mockGroup.totalSpending / 100).toFixed(2)}</Text>
+            <Text style={styles.statValue}>{groupCurrencySymbol}{(mockGroup.totalSpending / 100).toFixed(2)}</Text>
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>Your Balance</Text>
@@ -886,7 +901,7 @@ export default function GroupDetailsScreen() {
               ]}
             >
               {mockGroup.myNetBalance >= 0 ? '+' : ''}
-              ₹{(mockGroup.myNetBalance / 100).toFixed(2)}
+              {groupCurrencySymbol}{(mockGroup.myNetBalance / 100).toFixed(2)}
             </Text>
           </View>
         </View>
@@ -970,7 +985,7 @@ export default function GroupDetailsScreen() {
                 </View>
                 
                 <Text style={styles.budgetCardSpendingText}>
-                  Spent: ₹{(spent / 100).toFixed(2)} of ₹{(budget / 100).toFixed(2)}
+                  Spent: {groupCurrencySymbol}{(spent / 100).toFixed(2)} of {groupCurrencySymbol}{(budget / 100).toFixed(2)}
                 </Text>
                 
                 <View style={styles.budgetBarBackground}>
@@ -1006,7 +1021,7 @@ export default function GroupDetailsScreen() {
                   </Text>
                 </View>
                 <Text style={[styles.memberName, { color: nb.balance >= 0 ? THEME.success : THEME.danger }]}>
-                  {nb.balance >= 0 ? '+' : ''}₹{(nb.balance / 100).toFixed(2)}
+                  {nb.balance >= 0 ? '+' : ''}{groupCurrencySymbol}{(nb.balance / 100).toFixed(2)}
                 </Text>
               </View>
             ))}
@@ -1019,7 +1034,7 @@ export default function GroupDetailsScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/(settlement)/history',
-                  params: { groupId, groupName: mockGroup.name },
+                  params: { groupId, groupName: mockGroup.name, currency: mockGroup.baseCurrency || 'INR' },
                 })
               }
             >
@@ -1039,7 +1054,7 @@ export default function GroupDetailsScreen() {
                   <Text style={styles.debtUser}>{debt.toName}</Text>
                 </View>
                 <View style={styles.debtActionRow}>
-                  <Text style={styles.debtAmount}>₹{(debt.amount / 100).toFixed(2)}</Text>
+                  <Text style={styles.debtAmount}>{groupCurrencySymbol}{(debt.amount / 100).toFixed(2)}</Text>
                   <TouchableOpacity
                     style={styles.settleButton}
                     onPress={() => {
@@ -1057,6 +1072,7 @@ export default function GroupDetailsScreen() {
                           amount: debt.amount.toString(),
                           toUpiId,
                           groupId,
+                          currency: mockGroup.baseCurrency || 'INR',
                         },
                       });
                     }}
@@ -1091,7 +1107,7 @@ export default function GroupDetailsScreen() {
                       <View style={styles.analyticsLabelRow}>
                         <Text style={styles.analyticsLabel}>{label}</Text>
                         <Text style={styles.analyticsValue}>
-                          ₹{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
+                          {groupCurrencySymbol}{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
                         </Text>
                       </View>
                       <View style={styles.progressBarBackground}>
@@ -1115,7 +1131,7 @@ export default function GroupDetailsScreen() {
                     <View style={styles.analyticsLabelRow}>
                       <Text style={styles.analyticsLabel}>{item.name}</Text>
                       <Text style={styles.analyticsValue}>
-                        ₹{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
+                        {groupCurrencySymbol}{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
                       </Text>
                     </View>
                     <View style={styles.progressBarBackground}>
@@ -1153,6 +1169,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   loadingContainer: { flex: 1, backgroundColor: THEME.background, justifyContent: 'center', alignItems: 'center' },
   loadingText: { color: THEME.textMuted, marginTop: 12, fontSize: 16 },
+  loadErrorTitle: { color: THEME.text, fontSize: 20, fontWeight: '800', marginBottom: 8 },
+  loadErrorText: { color: THEME.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center', paddingHorizontal: 28 },
+  retryButton: { minWidth: 140, minHeight: 44, marginTop: 20, borderRadius: 10, backgroundColor: THEME.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  retryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  backToGroupsButton: { paddingVertical: 12, paddingHorizontal: 18, marginTop: 4 },
+  backToGroupsText: { color: THEME.accent, fontSize: 14, fontWeight: '700' },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',

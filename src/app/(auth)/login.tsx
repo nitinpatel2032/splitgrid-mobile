@@ -11,17 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-
-const THEME = {
-  background: '#0F0F1A',
-  card: '#171725',
-  border: '#292942',
-  primary: '#6366F1',
-  accent: '#14B8A6',
-  text: '#F3F4F6',
-  textMuted: '#9CA3AF',
-  danger: '#EF4444',
-};
+import { THEME } from '../../ui/theme';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
