@@ -1,0 +1,340 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../services/api';
+
+export interface ExpensePayload {
+  groupId?: string;
+  description: string;
+  totalAmount: number;
+  currency: string;
+  category: string;
+  payers: { userId: string; amountPaid: number }[];
+  participants: { userId: string; splitDetail?: number; amountOwed?: number }[];
+  splitMethod: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment';
+  notes?: string;
+}
+
+// Hook to fetch Group Details
+export function useGroupDetails(groupId: string) {
+  return useQuery({
+    queryKey: ['group', groupId],
+    queryFn: async () => {
+      const { data } = await api.get(`/groups/${groupId}`);
+      return data.data;
+    },
+    enabled: !!groupId,
+  });
+}
+
+// Hook to fetch Group Balances
+export function useGroupBalances(groupId: string) {
+  return useQuery({
+    queryKey: ['group-balances', groupId],
+    queryFn: async () => {
+      const { data } = await api.get(`/groups/${groupId}/balances`);
+      return data.data;
+    },
+    enabled: !!groupId,
+  });
+}
+
+// Mutation to create a new expense
+export function useCreateExpense() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: ExpensePayload) => {
+      const { data } = await api.post('/expenses', payload);
+      return data.data;
+    },
+    onSuccess: (data) => {
+      // Invalidate queries so dashboards, lists, and balances refresh automatically
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      if (data.groupId) {
+        queryClient.invalidateQueries({ queryKey: ['group', data.groupId] });
+        queryClient.invalidateQueries({ queryKey: ['group-balances', data.groupId] });
+      }
+    },
+  });
+}
+
+// Hook to fetch individual expense details
+export function useExpenseDetails(expenseId: string) {
+  return useQuery({
+    queryKey: ['expense', expenseId],
+    queryFn: async () => {
+      const { data } = await api.get(`/expenses/${expenseId}`);
+      return data.data;
+    },
+    enabled: !!expenseId,
+  });
+}
+
+// Hook to fetch comments for a specific expense
+export function useExpenseComments(expenseId: string) {
+  return useQuery({
+    queryKey: ['comments', expenseId],
+    queryFn: async () => {
+      const { data } = await api.get(`/expenses/${expenseId}/comments`);
+      return data.data;
+    },
+    enabled: !!expenseId,
+  });
+}
+
+// Hook to post a comment
+export function usePostComment(expenseId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (content: string) => {
+      const { data } = await api.post(`/expenses/${expenseId}/comments`, { text: content });
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comments', expenseId] });
+    },
+  });
+}
+
+// Hook to delete a comment
+export function useDeleteComment(expenseId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (commentId: string) => {
+      const { data } = await api.delete(`/expenses/${expenseId}/comments/${commentId}`);
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comments', expenseId] });
+    },
+  });
+}
+
+// Hook to edit a comment
+export function useEditComment(expenseId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ commentId, text }: { commentId: string; text: string }) => {
+      const { data } = await api.put(`/expenses/${expenseId}/comments/${commentId}`, { text });
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comments', expenseId] });
+    },
+  });
+}
+
+// Hook to toggle an emoji reaction on a comment
+export function useReactToComment(expenseId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ commentId, emoji }: { commentId: string; emoji: string }) => {
+      const { data } = await api.post(`/expenses/${expenseId}/comments/${commentId}/reactions`, { emoji });
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comments', expenseId] });
+    },
+  });
+}
+
+// Hook to add a member to a group
+export function useAddGroupMember(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { data } = await api.post(`/groups/${groupId}/members`, { email });
+      return data.data;
+    },
+    onSuccess: () => {
+      // Invalidate group details to refresh members lists
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-details', groupId] });
+    },
+  });
+}
+
+// Hook to delete an expense
+export function useDeleteExpense(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (expenseId: string) => {
+      const { data } = await api.delete(`/expenses/${expenseId}`);
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-details', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+}
+
+// Hook to fetch notifications/activity feed
+export function useNotifications() {
+  return useQuery({
+    queryKey: ['notifications'],
+    queryFn: async () => {
+      const { data } = await api.get('/notifications');
+      return data.data;
+    },
+  });
+}
+
+// Hook to mark notifications as read
+export function useMarkNotificationsRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.put('/notifications/read-all');
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+}
+
+// Hook to fetch user's group invitations
+export function useGroupInvitations() {
+  return useQuery({
+    queryKey: ['group-invitations'],
+    queryFn: async () => {
+      const { data } = await api.get('/groups/invitations');
+      return data.data; // List of pending group invitations
+    },
+  });
+}
+
+// Hook to respond to a group invitation
+export function useRespondGroupInvitation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ membershipId, action }: { membershipId: string; action: 'accept' | 'reject' }) => {
+      const { data } = await api.put(`/groups/invitations/${membershipId}/respond`, { action });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['group-invitations'] });
+    },
+  });
+}
+
+// Hook to update group settings (admin only)
+export function useUpdateGroupSettings(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (settings: { simplifyDebts?: boolean; name?: string; monthlyBudget?: number }) => {
+      const { data } = await api.patch(`/groups/${groupId}/settings`, settings);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+}
+
+// Hook to leave a group
+export function useLeaveGroup(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.delete(`/groups/${groupId}/members/me`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+}
+
+// Hook to delete a group (admin only)
+export function useDeleteGroup(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.delete(`/groups/${groupId}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+}
+
+// Hook to fetch pending (sent) invitations for a group
+export function useGroupPendingInvitations(groupId: string) {
+  return useQuery({
+    queryKey: ['group-pending-invitations', groupId],
+    queryFn: async () => {
+      const { data } = await api.get(`/groups/${groupId}/pending-invitations`);
+      return data.data as Array<{
+        membershipId: string;
+        user: { id: string; name: string; email: string };
+        invitedAt: string;
+      }>;
+    },
+    enabled: !!groupId,
+  });
+}
+
+// Hook to cancel a pending group invitation
+export function useCancelGroupInvitation(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (membershipId: string) => {
+      const { data } = await api.delete(`/groups/${groupId}/invitations/${membershipId}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group-pending-invitations', groupId] });
+    },
+  });
+}
+
+// Hook to send an email invitation to an unregistered user
+export function useSendEmailInvite(groupId: string) {
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { data } = await api.post(`/groups/${groupId}/email-invite`, { email });
+      return data;
+    },
+  });
+}
+
+// Hook to fetch settlement history (optionally filtered by groupId)
+export function useSettlementHistory(groupId?: string) {
+  return useQuery({
+    queryKey: ['settlements', groupId],
+    queryFn: async () => {
+      const params = groupId ? `?groupId=${groupId}` : '';
+      const { data } = await api.get(`/settlements${params}`);
+      return data.data as Array<{
+        id: string;
+        groupId?: string;
+        sender: { id: string; name: string; email: string };
+        receiver: { id: string; name: string; email: string };
+        amount: number;
+        currency: string;
+        paymentMethod: string;
+        notes?: string;
+        status: string;
+        date: string;
+      }>;
+    },
+  });
+}
