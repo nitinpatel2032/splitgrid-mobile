@@ -25,6 +25,7 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
+import { authenticatedImageSource } from '../../services/api';
 
 const REACTION_EMOJIS = [
   '👍', '👎', '❤️', '😍', '😂', '🤣',
@@ -367,7 +368,7 @@ export default function ExpenseDetailsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Attached Receipt</Text>
           <View style={styles.detailsReceiptCard}>
-            <Image source={{ uri: resolvedExpense.receiptUrl }} style={styles.detailsReceiptImage} resizeMode="contain" />
+            <Image source={authenticatedImageSource(resolvedExpense.receiptUrl)} style={styles.detailsReceiptImage} resizeMode="contain" />
             <TouchableOpacity 
               style={styles.detailsReceiptBtn}
               onPress={() => {

@@ -9,44 +9,30 @@ import {
   Alert,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../services/api';
-import { useRemoveFriend } from '../../hooks/useFriends';
+import { useFriendProfile, useRemoveFriend } from '../../hooks/useFriends';
 import { THEME } from '../../ui/theme';
+import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
 
 export default function FriendDetailScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
   const friendId = params.id as string;
-  const friendName = params.name as string;
-  const friendEmail = params.email as string;
+  const passedFriendName = params.name as string;
+  const passedFriendEmail = params.email as string;
   const friendSource = params.source as string; // 'friend' | 'group'
 
   const removeFriendMutation = useRemoveFriend();
+  const { formatDisplayMinor } = useCurrencyConversion();
 
-  // Fetch shared groups between current user and this friend
-  const { data: sharedGroups, isLoading: groupsLoading } = useQuery({
-    queryKey: ['shared-groups', friendId],
-    queryFn: async () => {
-      const { data } = await api.get('/groups');
-      const myGroups: any[] = data.data || [];
-      const shared: any[] = [];
-      for (const g of myGroups) {
-        try {
-          const details = await api.get(`/groups/${g._id}`);
-          const members: any[] = details.data?.data?.members || [];
-          const isMember = members.some(
-            (m: any) => m.email === friendEmail || m.id === friendId
-          );
-          if (isMember) shared.push({ ...g, members });
-        } catch { }
-      }
-      return shared;
-    },
-    enabled: !!friendId,
-  });
+  const { data: profile, isLoading: groupsLoading, isError, refetch } = useFriendProfile(friendId);
 
-  const initials = (friendName || friendEmail || 'U').substring(0, 2).toUpperCase();
+  const friendName = profile?.friend?.name || passedFriendName;
+  const friendEmail = profile?.friend?.email || passedFriendEmail;
+  const sharedGroups = profile?.sharedGroups || [];
+  const nameParts = (friendName || '').trim().split(/\s+/).filter(Boolean);
+  const initials = nameParts.length > 1
+    ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+    : (nameParts[0]?.[0] || friendEmail?.[0] || 'U').toUpperCase();
 
   const handleRemoveFriend = () => {
     Alert.alert(
@@ -82,33 +68,33 @@ export default function FriendDetailScreen() {
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
-        <Text style={styles.friendName}>{friendName || 'Friend'}</Text>
-        <Text style={styles.friendEmail}>{friendEmail}</Text>
-        {friendSource === 'group' && (
-          <View style={styles.sourceBadge}>
-            <Text style={styles.sourceBadgeText}>Shared Group Member</Text>
-          </View>
-        )}
-      </View>
-
-      <View style={styles.chatSection}>
-        <TouchableOpacity
-          style={styles.chatBtn}
-          onPress={() => router.push({
-            pathname: '/(friend)/chat',
-            params: { id: friendId, name: friendName, email: friendEmail },
-          })}
-        >
-          <Text style={styles.chatBtnText}>Chat with {friendName || 'Friend'}</Text>
-        </TouchableOpacity>
+        <View style={styles.identity}>
+          <Text style={styles.friendName}>{friendName || 'Friend'}</Text>
+          <Text style={styles.friendEmail}>{friendEmail}</Text>
+          {!!profile?.friend?.phone && <Text style={styles.friendPhone}>{profile.friend.phone}</Text>}
+          {friendSource === 'group' && (
+            <View style={styles.sourceBadge}>
+              <Text style={styles.sourceBadgeText}>Shared Group Member</Text>
+            </View>
+          )}
+        </View>
       </View>
 
       {/* Shared Groups */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Shared Groups</Text>
+        <Text style={styles.sectionTitle}>
+          Shared Groups {profile ? `(${profile.sharedGroupCount})` : ''}
+        </Text>
 
         {groupsLoading ? (
           <ActivityIndicator color={THEME.accent} size="small" style={{ marginVertical: 16 }} />
+        ) : isError ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyText}>Unable to load shared groups.</Text>
+            <TouchableOpacity style={styles.retryBtn} onPress={() => refetch()}>
+              <Text style={styles.retryText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
         ) : !sharedGroups || sharedGroups.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>No shared groups found.</Text>
@@ -116,17 +102,27 @@ export default function FriendDetailScreen() {
         ) : (
           sharedGroups.map((g: any) => (
             <TouchableOpacity
-              key={g._id}
+              key={g.id}
               style={styles.groupRow}
-              onPress={() => router.push(`/(group)/${g._id}`)}
+              onPress={() => router.push(`/(group)/${g.id}`)}
             >
-              <View>
+              <View style={styles.groupInfo}>
                 <Text style={styles.groupName}>{g.name}</Text>
                 <Text style={styles.groupMeta}>
-                  {g.category?.toUpperCase()} • {g.memberCount ?? g.members?.length ?? '?'} members
+                  {g.category?.toUpperCase()} · {g.memberCount} members
                 </Text>
               </View>
-              <Text style={styles.groupArrow}>›</Text>
+              <View style={styles.balanceBlock}>
+                <Text style={[
+                  styles.balanceAmount,
+                  g.balance > 0 ? styles.lent : g.balance < 0 ? styles.owed : styles.settled,
+                ]}>
+                  {formatDisplayMinor(Math.abs(g.balance), g.baseCurrency)}
+                </Text>
+                <Text style={styles.balanceLabel}>
+                  {g.balance > 0 ? 'lent to friend' : g.balance < 0 ? 'you owe' : 'settled'}
+                </Text>
+              </View>
             </TouchableOpacity>
           ))
         )}
@@ -155,31 +151,31 @@ export default function FriendDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 28,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     backgroundColor: THEME.card,
     borderBottomWidth: 1,
     borderBottomColor: THEME.border,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: THEME.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
-    shadowColor: THEME.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 5,
+    marginRight: 12,
   },
-  avatarText: { color: '#fff', fontSize: 30, fontWeight: 'bold' },
-  friendName: { color: THEME.text, fontSize: 22, fontWeight: 'bold' },
-  friendEmail: { color: THEME.textMuted, fontSize: 14, marginTop: 4 },
+  avatarText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  identity: { flex: 1 },
+  friendName: { color: THEME.text, fontSize: 17, fontWeight: 'bold' },
+  friendEmail: { color: THEME.textMuted, fontSize: 12, marginTop: 2 },
+  friendPhone: { color: THEME.textMuted, fontSize: 12, marginTop: 2 },
   sourceBadge: {
-    marginTop: 10,
+    marginTop: 6,
+    alignSelf: 'flex-start',
     backgroundColor: 'rgba(99,102,241,0.15)',
     borderRadius: 12,
     paddingHorizontal: 12,
@@ -188,9 +184,6 @@ const styles = StyleSheet.create({
     borderColor: THEME.primary,
   },
   sourceBadgeText: { color: THEME.primary, fontSize: 12, fontWeight: 'bold' },
-  chatSection: { paddingHorizontal: 20, paddingTop: 18 },
-  chatBtn: { backgroundColor: THEME.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  chatBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   section: { padding: 20 },
   sectionTitle: {
     color: THEME.text,
@@ -202,6 +195,8 @@ const styles = StyleSheet.create({
   },
   emptyState: { alignItems: 'center', paddingVertical: 20 },
   emptyText: { color: THEME.textMuted, fontSize: 14 },
+  retryBtn: { marginTop: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  retryText: { color: THEME.accent, fontSize: 13, fontWeight: '700' },
   groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -215,7 +210,13 @@ const styles = StyleSheet.create({
   },
   groupName: { color: THEME.text, fontSize: 15, fontWeight: '600' },
   groupMeta: { color: THEME.textMuted, fontSize: 12, marginTop: 2 },
-  groupArrow: { color: THEME.accent, fontSize: 22, fontWeight: 'bold' },
+  groupInfo: { flex: 1, marginRight: 12 },
+  balanceBlock: { alignItems: 'flex-end' },
+  balanceAmount: { fontSize: 14, fontWeight: 'bold' },
+  balanceLabel: { color: THEME.textMuted, fontSize: 10, marginTop: 2 },
+  lent: { color: THEME.accent },
+  owed: { color: THEME.danger },
+  settled: { color: THEME.textMuted },
   removeBtn: {
     borderColor: THEME.danger,
     borderWidth: 1,

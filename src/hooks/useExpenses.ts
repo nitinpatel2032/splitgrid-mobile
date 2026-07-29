@@ -179,6 +179,50 @@ export function useDeleteExpense(groupId: string) {
   });
 }
 
+// Restore a deleted expense and update the Activity feed immediately.
+export function useRestoreExpense() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (expenseId: string) => {
+      const { data } = await api.post(`/expenses/${expenseId}/restore`);
+      return data.data;
+    },
+    onMutate: async (expenseId) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousNotifications = queryClient.getQueryData<any[]>(['notifications']);
+
+      queryClient.setQueryData<any[]>(['notifications'], (current = []) =>
+        current.map((notification) => {
+          const activity = notification.activityId;
+          if (activity?.entityModel !== 'Expense' || activity.entityId !== expenseId) {
+            return notification;
+          }
+          return {
+            ...notification,
+            activityId: { ...activity, canRestore: false, isRestored: true },
+          };
+        })
+      );
+
+      return { previousNotifications };
+    },
+    onError: (_error, _expenseId, context) => {
+      if (context?.previousNotifications) {
+        queryClient.setQueryData(['notifications'], context.previousNotifications);
+      }
+    },
+    onSettled: (_data, _error, expenseId) => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['expense', expenseId] });
+      queryClient.invalidateQueries({ queryKey: ['group'] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['group-details'] });
+    },
+  });
+}
+
 // Hook to fetch notifications/activity feed
 export function useNotifications() {
   return useQuery({

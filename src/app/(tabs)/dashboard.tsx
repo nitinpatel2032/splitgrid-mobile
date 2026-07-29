@@ -16,10 +16,12 @@ import { useAuthStore } from '../../store/authStore';
 import { useGroupInvitations, useRespondGroupInvitation } from '../../hooks/useExpenses';
 import { PageHeader } from '../../ui/PageHeader';
 import { THEME } from '../../ui/theme';
+import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
 
 export default function DashboardScreen() {
   const user = useAuthStore((state) => state.user);
   const router = useRouter();
+  const { targetCurrency, convertMinor, formatDisplayMinor } = useCurrencyConversion();
 
   // Fetch groups list (which calculates the net balances)
   const { data: groups, isLoading: groupsLoading, refetch: refetchGroups } = useQuery({
@@ -58,19 +60,23 @@ export default function DashboardScreen() {
   // Fallback mocks if loading or server is offline for presentation
   const mockGroups = groups || [];
 
-  const totalOwedToMe = mockGroups
-    .filter((g: any) => g.myNetBalance > 0)
-    .reduce((acc: number, g: any) => acc + g.myNetBalance, 0);
+  const convertedGroups = mockGroups.map((group: any) => ({
+    ...group,
+    displayBalance: convertMinor(group.myNetBalance, group.baseCurrency),
+  }));
+  const hasCompleteConversion = convertedGroups.every((group: any) => typeof group.displayBalance === 'number');
+  const totalOwedToMe = convertedGroups
+    .filter((g: any) => typeof g.displayBalance === 'number' && g.displayBalance > 0)
+    .reduce((acc: number, g: any) => acc + g.displayBalance, 0);
 
-  const totalIOwe = mockGroups
-    .filter((g: any) => g.myNetBalance < 0)
-    .reduce((acc: number, g: any) => acc + Math.abs(g.myNetBalance), 0);
+  const totalIOwe = convertedGroups
+    .filter((g: any) => typeof g.displayBalance === 'number' && g.displayBalance < 0)
+    .reduce((acc: number, g: any) => acc + Math.abs(g.displayBalance), 0);
 
   const netBalance = totalOwedToMe - totalIOwe;
 
   const renderGroupItem = ({ item }: any) => {
     const isPositive = item.myNetBalance >= 0;
-    const absBalance = Math.abs(item.myNetBalance / 100).toFixed(2);
 
     const GROUP_CATEGORY_ICONS: Record<string, string> = {
       trip: '✈️',
@@ -102,7 +108,7 @@ export default function DashboardScreen() {
               { color: isPositive ? THEME.success : THEME.warning },
             ]}
           >
-            {isPositive ? 'Owes you' : 'You owe'} ₹{absBalance}
+            {isPositive ? 'Owes you' : 'You owe'} {formatDisplayMinor(Math.abs(item.myNetBalance), item.baseCurrency)}
           </Text>
         </View>
       </TouchableOpacity>
@@ -174,21 +180,23 @@ export default function DashboardScreen() {
               { color: netBalance >= 0 ? THEME.success : THEME.warning },
             ]}
           >
-            {netBalance >= 0 ? '+' : '-'}₹{Math.abs(netBalance / 100).toFixed(2)}
+            {hasCompleteConversion
+              ? `${netBalance >= 0 ? '+' : '-'}${formatDisplayMinor(Math.abs(netBalance), targetCurrency)}`
+              : 'Rates unavailable'}
           </Text>
 
           <View style={styles.summarySplit}>
             <View style={styles.splitBox}>
               <Text style={styles.splitLabel}>You are owed</Text>
               <Text style={[styles.splitValue, { color: THEME.success }]}>
-                ₹{(totalOwedToMe / 100).toFixed(2)}
+                {hasCompleteConversion ? formatDisplayMinor(totalOwedToMe, targetCurrency) : '—'}
               </Text>
             </View>
             <View style={styles.dividerLine} />
             <View style={styles.splitBox}>
               <Text style={styles.splitLabel}>You owe</Text>
               <Text style={[styles.splitValue, { color: THEME.warning }]}>
-                ₹{(totalIOwe / 100).toFixed(2)}
+                {hasCompleteConversion ? formatDisplayMinor(totalIOwe, targetCurrency) : '—'}
               </Text>
             </View>
           </View>

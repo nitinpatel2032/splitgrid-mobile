@@ -12,7 +12,7 @@ import {
   Image,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { api } from '../../services/api';
+import { api, authenticatedImageSource } from '../../services/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import * as ImagePicker from 'expo-image-picker';
@@ -39,6 +39,7 @@ export default function AddExpenseScreen() {
   const [receiptUrl, setReceiptUrl] = useState<string>('');
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [showReceiptPreview, setShowReceiptPreview] = useState(false);
 
   const getDaysInMonth = (dateObj: Date) => {
     const year = dateObj.getFullYear();
@@ -190,12 +191,12 @@ export default function AddExpenseScreen() {
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             base64: true,
-            quality: 0.8,
+            quality: 0.85,
           })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             base64: true,
-            quality: 0.8,
+            quality: 0.85,
           });
 
       if (result.canceled) return;
@@ -223,18 +224,32 @@ export default function AddExpenseScreen() {
       const scanResponse = await api.post('/receipts/scan', { image: base64Data }, { timeout: 120000 });
       const scan = scanResponse.data.data;
 
-      setDescription(scan.description || 'Scanned receipt');
-      if (typeof scan.amount === 'number' && scan.amount > 0) setAmountStr(scan.amount.toFixed(2));
-      setCategory(scan.category || 'other');
+      if (scan.description && scan.description !== 'Scanned receipt') {
+        setDescription(scan.description);
+      }
+      const amountIsReliable = typeof scan.amount === 'number'
+        && scan.amount > 0
+        && (scan.amountConfidence ?? 0) >= 0.7;
+      if (amountIsReliable) setAmountStr(scan.amount.toFixed(2));
+      if (scan.category && scan.category !== 'other') setCategory(scan.category);
       setDate(new Date());
       setScanningReceipt(false);
 
+      const detectedAmount = typeof scan.amount === 'number' && scan.amount > 0
+        ? `${currencySymbol(selectedCurrency)}${scan.amount.toFixed(2)}`
+        : 'Not detected';
+      const amountStatus = amountIsReliable
+        ? detectedAmount
+        : `${detectedAmount} — verify and enter manually`;
+      const warnings = Array.isArray(scan.warnings) && scan.warnings.length
+        ? `\n\n${scan.warnings.join('\n')}`
+        : '';
       Alert.alert(
-        scan.amount ? 'Receipt Scanned' : 'Receipt Partially Scanned',
+        amountIsReliable ? 'Receipt Scanned' : 'Check Scanned Details',
         `Merchant: ${scan.description || 'Not detected'}\n` +
-        `Amount: ${scan.amount ? `${currencySymbol(selectedCurrency)}${scan.amount.toFixed(2)}` : 'Not detected — enter manually'}\n` +
+        `Amount: ${amountStatus}\n` +
         `Category: ${(scan.category || 'other').toUpperCase()}\n` +
-        `OCR confidence: ${scan.confidence || 0}%`
+        `Text quality: ${scan.confidence || 0}%${warnings}`
       );
 
     } catch (err: any) {
@@ -485,12 +500,30 @@ export default function AddExpenseScreen() {
         </ScrollView>
 
         <Text style={styles.label}>Date</Text>
-        <TouchableOpacity style={styles.dateSelector} onPress={() => setShowCalendar(true)}>
-          <Text style={styles.dateText}>
-            {date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </Text>
-          <Text style={styles.calendarIcon}>📅</Text>
-        </TouchableOpacity>
+        <View style={styles.dateRow}>
+          <TouchableOpacity style={styles.dateSelector} onPress={() => setShowCalendar(true)}>
+            <Text style={styles.dateText}>
+              {date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </Text>
+            <Text style={styles.calendarIcon}>📅</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={receiptUrl ? 'Open attached receipt' : 'Attach receipt'}
+            style={[styles.receiptIconButton, receiptUrl && styles.receiptIconButtonAttached]}
+            onPress={() => receiptUrl ? setShowReceiptPreview(true) : handleReceiptPress()}
+            disabled={uploadingReceipt || scanningReceipt}
+          >
+            {uploadingReceipt || scanningReceipt ? (
+              <ActivityIndicator color={THEME.accent} size="small" />
+            ) : (
+              <>
+                <Text style={styles.receiptIcon}>{receiptUrl ? '🧾' : '📎'}</Text>
+                {receiptUrl && <View style={styles.receiptDot} />}
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
 
         <Modal
           visible={showCalendar}
@@ -562,35 +595,32 @@ export default function AddExpenseScreen() {
           </View>
         </Modal>
 
-        {/* Receipt Attachment & OCR Scanner */}
-        <Text style={styles.label}>Receipt Image</Text>
-        <View style={styles.receiptContainer}>
-          {uploadingReceipt ? (
-            <View style={styles.receiptSpinnerContainer}>
-              <ActivityIndicator color={THEME.accent} size="small" />
-              <Text style={styles.receiptSpinnerText}>Uploading receipt...</Text>
-            </View>
-          ) : scanningReceipt ? (
-            <View style={styles.receiptSpinnerContainer}>
-              <ActivityIndicator color={THEME.primary} size="small" />
-              <Text style={styles.receiptSpinnerText}>Scanning receipt details (OCR)...</Text>
-            </View>
-          ) : receiptUrl ? (
-            <View style={styles.receiptPreviewContainer}>
-              <Image source={{ uri: receiptUrl }} style={styles.receiptPreviewImage} />
-              <View style={styles.receiptPreviewDetails}>
-                <Text style={styles.receiptSuccessText}>✓ Attached successfully</Text>
-                <TouchableOpacity style={styles.removeReceiptBtn} onPress={() => setReceiptUrl('')}>
-                  <Text style={styles.removeReceiptBtnText}>Remove</Text>
+        <Modal
+          visible={showReceiptPreview}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowReceiptPreview(false)}
+        >
+          <View style={styles.receiptModalOverlay}>
+            <View style={styles.receiptModalCard}>
+              <Image source={authenticatedImageSource(receiptUrl)} style={styles.receiptModalImage} resizeMode="contain" />
+              <View style={styles.receiptModalActions}>
+                <TouchableOpacity style={styles.receiptModalButton} onPress={() => setShowReceiptPreview(false)}>
+                  <Text style={styles.receiptModalButtonText}>Close</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.receiptModalButton, styles.receiptRemoveButton]}
+                  onPress={() => {
+                    setReceiptUrl('');
+                    setShowReceiptPreview(false);
+                  }}
+                >
+                  <Text style={styles.receiptRemoveText}>Remove</Text>
                 </TouchableOpacity>
               </View>
             </View>
-          ) : (
-            <TouchableOpacity style={styles.uploadReceiptBtn} onPress={handleReceiptPress}>
-              <Text style={styles.uploadReceiptBtnText}>📄 Attach Receipt & Auto-Fill (OCR)</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+          </View>
+        </Modal>
 
         {/* Paid By */}
         {!isSingleMemberGroup && members.length > 1 && (
@@ -1085,7 +1115,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    marginBottom: 16,
+  },
   dateSelector: {
+    flex: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -1096,7 +1132,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    marginBottom: 16,
+    marginBottom: 0,
   },
   dateText: {
     color: THEME.text,
@@ -1105,6 +1141,34 @@ const styles = StyleSheet.create({
   calendarIcon: {
     fontSize: 18,
     color: THEME.textMuted,
+  },
+  receiptIconButton: {
+    width: 46,
+    marginLeft: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    backgroundColor: THEME.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  receiptIconButtonAttached: {
+    borderColor: THEME.accent,
+    backgroundColor: 'rgba(20, 184, 166, 0.1)',
+  },
+  receiptIcon: {
+    fontSize: 19,
+  },
+  receiptDot: {
+    position: 'absolute',
+    right: 6,
+    top: 6,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: THEME.success,
+    borderWidth: 1,
+    borderColor: THEME.background,
   },
   modalOverlay: {
     flex: 1,
@@ -1199,6 +1263,53 @@ const styles = StyleSheet.create({
     color: THEME.textMuted,
     fontSize: 13,
     fontWeight: '600',
+  },
+  receiptModalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.82)',
+  },
+  receiptModalCard: {
+    height: '78%',
+    backgroundColor: THEME.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 10,
+  },
+  receiptModalImage: {
+    flex: 1,
+    width: '100%',
+    borderRadius: 8,
+    backgroundColor: THEME.background,
+  },
+  receiptModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 10,
+  },
+  receiptModalButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 7,
+    backgroundColor: THEME.primary,
+  },
+  receiptModalButtonText: {
+    color: THEME.white,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  receiptRemoveButton: {
+    marginLeft: 8,
+    borderWidth: 1,
+    borderColor: THEME.danger,
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+  },
+  receiptRemoveText: {
+    color: THEME.danger,
+    fontSize: 13,
+    fontWeight: '700',
   },
   categoryScroll: {
     flexDirection: 'row',

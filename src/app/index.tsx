@@ -7,21 +7,17 @@ import { THEME } from '../ui/theme';
 export default function IndexScreen() {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isLoading = useAuthStore((state) => state.isLoading);
+  const hydrate = useAuthStore((state) => state.hydrate);
 
   useEffect(() => {
-    // Wait a brief moment to simulate splash screen loading
-    const timer = setTimeout(() => {
-      if (isAuthenticated) {
-        // Redirect to dashboard tab
-        router.replace('/(tabs)/dashboard');
-      } else {
-        // Redirect to login screen
-        router.replace('/(auth)/login');
-      }
-    }, 1000);
+    void hydrate();
+  }, [hydrate]);
 
-    return () => clearTimeout(timer);
-  }, [isAuthenticated]);
+  useEffect(() => {
+    if (isLoading) return;
+    router.replace(isAuthenticated ? '/(tabs)/dashboard' : '/(auth)/login');
+  }, [isAuthenticated, isLoading, router]);
 
   return (
     <View style={styles.container}>

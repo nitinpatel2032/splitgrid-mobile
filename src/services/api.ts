@@ -3,6 +3,10 @@ import { useAuthStore } from '../store/authStore';
 import { router } from 'expo-router';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+if (!__DEV__ && !API_BASE_URL.startsWith('https://')) {
+  throw new Error('EXPO_PUBLIC_API_URL must use HTTPS in production');
+}
+let refreshPromise: Promise<string> | null = null;
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -10,6 +14,14 @@ export const api: AxiosInstance = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+export const authenticatedImageSource = (uri: string) => {
+  const accessToken = useAuthStore.getState().accessToken;
+  return {
+    uri,
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+  };
+};
 
 // Request Interceptor: Attach the current Access Token if available
 api.interceptors.request.use(
@@ -48,17 +60,21 @@ api.interceptors.response.use(
       }
 
       try {
-        // Attempt to request a new token pair using refresh token
-        const res = await axios.post(`${API_BASE_URL}/auth/refresh-token`, {
-          refreshToken: currentRefreshToken,
-        });
-
-        const { accessToken, refreshToken, user } = res.data;
-
-        // Save new state
-        useAuthStore.getState().login(user, accessToken, refreshToken);
+        if (!refreshPromise) {
+          refreshPromise = axios.post(`${API_BASE_URL}/auth/refresh-token`, {
+            refreshToken: currentRefreshToken,
+          }).then((res) => {
+            const { accessToken, refreshToken, user } = res.data.data;
+            useAuthStore.getState().login(user, accessToken, refreshToken);
+            return accessToken;
+          }).finally(() => {
+            refreshPromise = null;
+          });
+        }
+        const accessToken = await refreshPromise;
 
         // Retry the original request with new token
+        originalRequest.headers = originalRequest.headers || {};
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       } catch (err) {

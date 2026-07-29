@@ -1,8 +1,9 @@
 node_modules/
 .expo/
-.env.*
-!.env.example
 dist/
 web-build/
+.env
+.env.*
+!.env.example
 *.log
 .DS_Store

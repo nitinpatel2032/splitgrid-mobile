@@ -1,0 +1,21 @@
+{
+  "ios": {
+    "infoPlist": {
+      "NSAppTransportSecurity": {
+        "NSAllowsArbitraryLoads": false
+      }
+    }
+  },
+  "plugins": [
+    "expo-secure-store",
+    "expo-asset",
+    [
+      "expo-build-properties",
+      {
+        "android": {
+          "usesCleartextTraffic": false
+        }
+      }
+    ]
+  ]
+}

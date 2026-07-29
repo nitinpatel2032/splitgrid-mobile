@@ -4,11 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { PageHeader } from '../../ui/PageHeader';
 import { THEME } from '../../ui/theme';
+import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
 
-type CategorySpending = { category: string; amount: number; percentage: number };
-type MonthlySpending = { month: string; amount: number };
+type CurrencyAmounts = Record<string, number>;
+type CategorySpending = { category: string; amount: number; percentage: number; amountsByCurrency?: CurrencyAmounts };
+type MonthlySpending = { month: string; amount: number; amountsByCurrency?: CurrencyAmounts };
 type Analytics = {
   totalPersonalSpending: number;
+  spendingByCurrency?: CurrencyAmounts;
   categoryBreakdown: CategorySpending[];
   monthlyTrend: MonthlySpending[];
 };
@@ -18,9 +21,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   entertainment: 'Entertainment', other: 'Other',
 };
 
-const money = (amount: number) => `₹${(amount / 100).toFixed(2)}`;
-
 export default function AnalyticsScreen() {
+  const { targetCurrency, convertMinor, formatDisplayMinor } = useCurrencyConversion();
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<Analytics>({
     queryKey: ['user-analytics'],
     queryFn: async () => {
@@ -33,8 +35,28 @@ export default function AnalyticsScreen() {
     return <View style={styles.center}><ActivityIndicator size="large" color={THEME.accent} /></View>;
   }
 
-  const months = data?.monthlyTrend ?? [];
-  const categories = [...(data?.categoryBreakdown ?? [])].sort((a, b) => b.amount - a.amount);
+  const convertBuckets = (buckets?: CurrencyAmounts, fallback = 0) => {
+    if (!buckets) return fallback;
+    const values = Object.entries(buckets).map(([currency, amount]) => convertMinor(amount, currency));
+    return values.some((value) => value === null)
+      ? null
+      : values.reduce<number>((sum, value) => sum + (value || 0), 0);
+  };
+  const months = (data?.monthlyTrend ?? []).map((item) => ({
+    ...item,
+    amount: convertBuckets(item.amountsByCurrency, item.amount) ?? 0,
+  }));
+  const convertedCategories = (data?.categoryBreakdown ?? []).map((item) => ({
+    ...item,
+    amount: convertBuckets(item.amountsByCurrency, item.amount) ?? 0,
+  }));
+  const convertedTotal = convertBuckets(data?.spendingByCurrency, data?.totalPersonalSpending ?? 0);
+  const categoryTotal = convertedCategories.reduce((sum, item) => sum + item.amount, 0);
+  const categories = convertedCategories.map((item) => ({
+    ...item,
+    percentage: categoryTotal > 0 ? (item.amount / categoryTotal) * 100 : 0,
+  })).sort((a, b) => b.amount - a.amount);
+  const money = (amount: number) => formatDisplayMinor(amount, targetCurrency);
   const sixMonthTotal = months.reduce((sum, item) => sum + item.amount, 0);
   const activeMonths = months.filter((item) => item.amount > 0).length;
   const monthlyAverage = activeMonths ? sixMonthTotal / activeMonths : 0;
@@ -59,7 +81,7 @@ export default function AnalyticsScreen() {
         <>
           <View style={styles.heroCard}>
             <Text style={styles.cardLabel}>ALL-TIME PERSONAL SPENDING</Text>
-            <Text style={styles.heroValue}>{money(data?.totalPersonalSpending ?? 0)}</Text>
+            <Text style={styles.heroValue}>{convertedTotal === null ? 'Rates unavailable' : money(convertedTotal)}</Text>
             <View style={styles.metricsRow}>
               <View style={styles.metric}><Text style={styles.metricLabel}>Monthly average</Text><Text style={styles.metricValue}>{money(monthlyAverage)}</Text></View>
               <View style={styles.divider} />
@@ -73,7 +95,7 @@ export default function AnalyticsScreen() {
             <View style={styles.chart}>
               {months.map((item) => (
                 <View key={item.month} style={styles.chartColumn}>
-                  <Text style={styles.chartAmount}>₹{Math.round(item.amount / 100)}</Text>
+                  <Text style={styles.chartAmount}>{money(item.amount)}</Text>
                   <View style={styles.barTrack}><View style={[styles.monthBar, { height: `${Math.max((item.amount / maxMonthAmount) * 100, item.amount ? 8 : 2)}%` }]} /></View>
                   <Text style={styles.monthLabel}>{item.month}</Text>
                 </View>

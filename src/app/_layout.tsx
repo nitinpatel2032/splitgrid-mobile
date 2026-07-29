@@ -45,6 +45,8 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)/login" options={{ title: 'Log In', headerShown: false }} />
           <Stack.Screen name="(auth)/register" options={{ title: 'Register', headerShown: false }} />
           <Stack.Screen name="(auth)/verify-email" options={{ title: 'Verify Email', headerShown: false }} />
+          <Stack.Screen name="(auth)/forgot-password" options={{ title: 'Forgot Password', headerShown: false }} />
+          <Stack.Screen name="(auth)/reset-password" options={{ title: 'Reset Password', headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{ title: 'My Profile', presentation: 'modal' }} />
           <Stack.Screen name="(group)/[id]" options={{ title: 'Group Details' }} />

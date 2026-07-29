@@ -199,7 +199,16 @@ export default function ProfileScreen() {
           setCurrentPw('');
           setNewPw('');
           setConfirmPw('');
-          Alert.alert('Success', 'Password updated successfully!');
+          Alert.alert('Password updated', 'Please log in again with your new password.', [
+            {
+              text: 'Log in',
+              onPress: () => {
+                logout();
+                queryClient.clear();
+                router.replace('/(auth)/login');
+              },
+            },
+          ]);
         },
         onError: (err: any) =>
           Alert.alert('Error', err.response?.data?.error || 'Failed to change password'),
@@ -213,10 +222,16 @@ export default function ProfileScreen() {
       {
         text: 'Log Out',
         style: 'destructive',
-        onPress: () => {
-          logout();
-          queryClient.clear();
-          router.replace('/(auth)/login');
+        onPress: async () => {
+          try {
+            if (refreshToken) await api.post('/auth/logout', { refreshToken });
+          } catch {
+            // Local logout must still succeed if the device is offline.
+          } finally {
+            logout();
+            queryClient.clear();
+            router.replace('/(auth)/login');
+          }
         },
       },
     ]);

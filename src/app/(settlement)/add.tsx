@@ -137,41 +137,42 @@ export default function AddSettlementScreen() {
                   <View style={styles.upiContainer}>
                     <View style={styles.brandRow}>
                       <View style={styles.brandIcon}><Text style={styles.brandIconText}>SG</Text></View>
-                      <View>
+                      <View style={styles.brandCopy}>
                         <Text style={styles.brandName}>SplitGrid</Text>
-                        <Text style={styles.brandTagline}>Secure UPI payment</Text>
+                        <Text style={styles.brandTagline}>Pay {debt.toName} securely</Text>
                       </View>
+                      <Text style={styles.paymentAmount}>{currencySymbol(currency)}{currentAmount.toFixed(2)}</Text>
                     </View>
 
-                    <Text style={styles.scanTitle}>Scan to pay</Text>
-                    <Text style={styles.payeeName}>{debt.toName}</Text>
-
-                    <View style={styles.qrFrame}>
-                      <QRCode
-                        value={upiUrl}
-                        size={210}
-                        color="#10101A"
-                        backgroundColor="#FFFFFF"
-                        ecl="H"
-                      />
-                      <View pointerEvents="none" style={styles.qrLogo}>
-                        <Text style={styles.qrLogoText}>SG</Text>
+                    <View style={styles.upiBody}>
+                      <View style={styles.qrFrame}>
+                        <QRCode
+                          value={upiUrl}
+                          size={136}
+                          color="#10101A"
+                          backgroundColor="#FFFFFF"
+                          ecl="H"
+                        />
+                        <View pointerEvents="none" style={styles.qrLogo}>
+                          <Text style={styles.qrLogoText}>SG</Text>
+                        </View>
+                      </View>
+                      <View style={styles.upiDetails}>
+                        <Text style={styles.scanTitle}>Scan to pay</Text>
+                        <Text style={styles.upiId} numberOfLines={2}>{toUpiId}</Text>
+                        <Text style={styles.upiHintText}>Use any UPI app or pay directly.</Text>
+                        <TouchableOpacity
+                          style={styles.upiPayBtn}
+                          onPress={() => {
+                            Linking.openURL(upiUrl).catch(() => {
+                              Alert.alert('Error', 'No UPI payment app found on your device.');
+                            });
+                          }}
+                        >
+                          <Text style={styles.upiPayBtnText}>Pay in UPI app</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
-
-                    <Text style={styles.paymentAmount}>{currencySymbol(currency)}{currentAmount.toFixed(2)}</Text>
-                    <Text style={styles.upiId}>{toUpiId}</Text>
-                    <Text style={styles.upiHintText}>Scan with any UPI app</Text>
-                    <TouchableOpacity
-                      style={styles.upiPayBtn}
-                      onPress={() => {
-                        Linking.openURL(upiUrl).catch(() => {
-                          Alert.alert('Error', 'No UPI payment app found on your device.');
-                        });
-                      }}
-                    >
-                      <Text style={styles.upiPayBtnText}>⚡ Pay via UPI App</Text>
-                    </TouchableOpacity>
                   </View>
                 );
               })()
@@ -203,8 +204,8 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.background,
   },
   contentContainer: {
-    padding: 16,
-    paddingBottom: 36,
+    padding: 12,
+    paddingBottom: 24,
   },
   header: {
     fontSize: 24,
@@ -218,13 +219,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: THEME.border,
-    padding: 20,
+    padding: 14,
   },
   transRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: 14,
   },
   userLabel: {
     color: THEME.text,
@@ -250,18 +251,19 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     color: THEME.text,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    marginBottom: 16,
+    paddingVertical: 8,
+    fontSize: 15,
+    marginBottom: 12,
   },
   methodRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   methodButton: {
     flex: 1,
-    paddingVertical: 8,
+    minHeight: 40,
+    paddingVertical: 7,
     borderWidth: 1,
     borderColor: THEME.border,
     borderRadius: 6,
@@ -285,7 +287,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 4,
   },
   submitButtonText: {
     color: '#ffffff',
@@ -293,79 +295,78 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   upiContainer: {
-    alignItems: 'center',
-    padding: 18,
+    padding: 12,
     backgroundColor: '#12121E',
     borderColor: THEME.primary,
     borderWidth: 1,
-    borderRadius: 16,
-    marginVertical: 12,
+    borderRadius: 12,
+    marginTop: 6,
+    marginBottom: 4,
   },
   brandRow: {
-    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 10,
   },
   brandIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: THEME.primary,
     marginRight: 10,
   },
-  brandIconText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13 },
-  brandName: { color: THEME.text, fontWeight: '800', fontSize: 16 },
+  brandIconText: { color: '#FFFFFF', fontWeight: '900', fontSize: 11 },
+  brandCopy: { flex: 1 },
+  brandName: { color: THEME.text, fontWeight: '800', fontSize: 14 },
   brandTagline: { color: THEME.textMuted, fontSize: 10, marginTop: 1 },
-  scanTitle: { color: THEME.text, fontSize: 20, fontWeight: '800' },
-  payeeName: { color: THEME.textMuted, fontSize: 13, marginTop: 3, marginBottom: 14 },
+  upiBody: { flexDirection: 'row', alignItems: 'center' },
+  upiDetails: { flex: 1, marginLeft: 12 },
+  scanTitle: { color: THEME.text, fontSize: 16, fontWeight: '800' },
   qrFrame: {
-    width: 234,
-    height: 234,
-    padding: 12,
+    width: 150,
+    height: 150,
+    padding: 7,
     backgroundColor: '#fff',
-    borderRadius: 18,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 4,
   },
   qrLogo: {
     position: 'absolute',
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    borderWidth: 3,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    borderWidth: 2,
     borderColor: '#FFFFFF',
     backgroundColor: THEME.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qrLogoText: { color: '#FFFFFF', fontWeight: '900', fontSize: 10 },
-  paymentAmount: { color: THEME.text, fontSize: 26, fontWeight: '800', marginTop: 16 },
-  upiId: { color: THEME.accent, fontSize: 12, fontWeight: '600', marginTop: 3 },
+  qrLogoText: { color: '#FFFFFF', fontWeight: '900', fontSize: 9 },
+  paymentAmount: { color: THEME.text, fontSize: 18, fontWeight: '800' },
+  upiId: { color: THEME.accent, fontSize: 11, fontWeight: '600', marginTop: 5 },
   upiPayBtn: {
     backgroundColor: '#14B8A6',
     paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     borderRadius: 6,
-    marginTop: 4,
+    marginTop: 10,
   },
   upiPayBtnText: {
     color: '#0F0F1A',
     fontWeight: 'bold',
-    fontSize: 13,
+    fontSize: 11,
   },
   upiHintText: {
     color: THEME.textMuted,
     fontSize: 11,
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 10,
+    marginTop: 6,
   },
 });

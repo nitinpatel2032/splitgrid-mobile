@@ -17,7 +17,6 @@ import {
   usePendingFriends,
   useSendFriendRequest,
   useRespondFriendRequest,
-  useRemoveFriend,
 } from '../../hooks/useFriends';
 import { useAuthStore } from '../../store/authStore';
 import { PageHeader } from '../../ui/PageHeader';
@@ -38,7 +37,6 @@ export default function FriendsScreen() {
 
   const sendRequestMutation = useSendFriendRequest();
   const respondRequestMutation = useRespondFriendRequest();
-  const removeFriendMutation = useRemoveFriend();
 
   useEffect(() => {
     refetchFriends();
@@ -80,28 +78,16 @@ export default function FriendsScreen() {
     );
   };
 
-  const handleRemoveFriend = (friendId: string, friendName: string) => {
-    Alert.alert('Remove Friend', `Are you sure you want to remove ${friendName} from your friends?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () => {
-          removeFriendMutation.mutate(friendId, {
-            onSuccess: () => {
-              Alert.alert('Success', 'Friend removed successfully');
-              refetchFriends();
-            },
-            onError: (err: any) => {
-              Alert.alert('Error', err.message || 'Failed to remove friend');
-            },
-          });
-        },
-      },
-    ]);
-  };
-
   const renderFriendItem = ({ item }: any) => {
+    const nameParts = (item.name || '').trim().split(/\s+/).filter(Boolean);
+    const initials = nameParts.length > 1
+      ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+      : (nameParts[0]?.[0] || 'F').toUpperCase();
+    const openChat = () => router.push({
+      pathname: '/(friend)/chat',
+      params: { id: item.id || item._id, name: item.name, email: item.email },
+    });
+
     return (
       <TouchableOpacity
         style={styles.friendCard}
@@ -120,29 +106,29 @@ export default function FriendsScreen() {
       >
         <View style={styles.friendLeft}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {item.name ? item.name.charAt(0).toUpperCase() : 'F'}
-            </Text>
+            <Text style={styles.avatarText}>{initials}</Text>
           </View>
-          <View style={{ marginLeft: 12 }}>
-            <Text style={styles.friendName}>{item.name}</Text>
+          <View style={styles.friendInfo}>
+            <Text style={styles.friendName} numberOfLines={1}>{item.name}</Text>
             <Text style={styles.friendEmail}>{item.email}</Text>
+            <Text style={styles.sharedCount}>
+              {item.sharedGroupCount || 0} shared {(item.sharedGroupCount || 0) === 1 ? 'group' : 'groups'}
+            </Text>
           </View>
         </View>
 
         <View style={styles.friendRight}>
-          {item.friendshipId === null ? (
-            <View style={styles.groupBadge}>
-              <Text style={styles.groupBadgeText}>Shared Group</Text>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={styles.removeBtn}
-              onPress={() => handleRemoveFriend(item.id, item.name)}
-            >
-              <Text style={styles.removeText}>Remove</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Chat with ${item.name}`}
+            style={styles.chatBtn}
+            onPress={(event) => {
+              event.stopPropagation();
+              openChat();
+            }}
+          >
+            <Text style={styles.chatBtnText}>Chat</Text>
+          </TouchableOpacity>
         </View>
       </TouchableOpacity>
     );
@@ -407,6 +393,12 @@ const styles = StyleSheet.create({
   friendLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    marginRight: 8,
+  },
+  friendInfo: {
+    flex: 1,
+    marginLeft: 12,
   },
   avatar: {
     width: 40,
@@ -425,24 +417,32 @@ const styles = StyleSheet.create({
     color: THEME.text,
     fontSize: 16,
     fontWeight: 'bold',
+    flexShrink: 1,
   },
   friendEmail: {
     color: THEME.textMuted,
     fontSize: 12,
     marginTop: 2,
   },
+  sharedCount: {
+    color: THEME.accent,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 4,
+  },
   friendRight: {
     alignItems: 'flex-end',
   },
-  removeBtn: {
+  chatBtn: {
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 4,
+    borderColor: THEME.primary,
+    backgroundColor: 'rgba(99, 102, 241, 0.12)',
+    borderRadius: 6,
   },
-  removeText: {
-    color: THEME.danger,
+  chatBtnText: {
+    color: THEME.primary,
     fontSize: 12,
     fontWeight: 'bold',
   },

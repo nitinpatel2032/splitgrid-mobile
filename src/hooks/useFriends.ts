@@ -1,14 +1,57 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 
+export interface FriendListItem {
+  id: string;
+  friendshipId: string | null;
+  name: string;
+  email: string;
+  avatarUrl?: string;
+  sharedGroupCount: number;
+}
+
+export interface FriendSharedGroup {
+  id: string;
+  name: string;
+  category: string;
+  baseCurrency: string;
+  memberCount: number;
+  /** Positive: friend owes current user. Negative: current user owes friend. */
+  balance: number;
+}
+
+export interface FriendProfile {
+  friend: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl?: string;
+    phone?: string;
+    isFriend: boolean;
+  };
+  sharedGroupCount: number;
+  sharedGroups: FriendSharedGroup[];
+}
+
 // Fetch accepted friends list
 export function useFriendsList() {
-  return useQuery({
+  return useQuery<FriendListItem[]>({
     queryKey: ['friends'],
     queryFn: async () => {
       const { data } = await api.get('/friends');
       return data.data; // List of active friends
     },
+  });
+}
+
+export function useFriendProfile(friendId?: string) {
+  return useQuery<FriendProfile>({
+    queryKey: ['friend-profile', friendId],
+    queryFn: async () => {
+      const { data } = await api.get(`/friends/${friendId}/profile`);
+      return data.data;
+    },
+    enabled: !!friendId,
   });
 }
 
@@ -63,8 +106,9 @@ export function useRemoveFriend() {
       const { data } = await api.delete(`/friends/${friendId}`);
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, friendId) => {
       queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.removeQueries({ queryKey: ['friend-profile', friendId] });
     },
   });
 }

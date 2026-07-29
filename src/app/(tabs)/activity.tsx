@@ -6,12 +6,14 @@ import {
   FlatList,
   StyleSheet,
   ActivityIndicator,
+  Alert,
   TouchableOpacity,
 } from 'react-native';
 import {
   useGroupInvitations,
   useMarkNotificationsRead,
   useNotifications,
+  useRestoreExpense,
   useRespondGroupInvitation,
 } from '../../hooks/useExpenses';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +25,7 @@ const TYPE_ICON: Record<string, string> = {
   expense_added: '💳',
   expense_updated: '✏️',
   expense_deleted: '🗑️',
+  expense_restored: '↩️',
   settlement_recorded: '✅',
   group_invitation: '👥',
   member_added: '👥',
@@ -52,6 +55,7 @@ export default function ActivityScreen() {
   const markOneMutation = useMarkSingleNotificationRead();
   const { data: groupInvitations, refetch: refetchInvitations } = useGroupInvitations();
   const respondInvitation = useRespondGroupInvitation();
+  const restoreExpense = useRestoreExpense();
 
   useEffect(() => {
     refetch();
@@ -78,6 +82,7 @@ export default function ActivityScreen() {
     const isGroupInvitation = activityType === 'group_invitation'
       || !!pendingInvitation
       || (activityType === 'member_added' && /invited.+join/i.test(activity.description || ''));
+    const isDeletedExpense = activityType === 'expense_deleted' && !activity.isRestored;
 
     const handleTap = () => {
       if (!item.isRead) {
@@ -95,7 +100,7 @@ export default function ActivityScreen() {
             name: activity.userId.name || 'Friend',
           },
         });
-      } else if (activity.entityModel === 'Expense' && activity.entityId) {
+      } else if (activity.entityModel === 'Expense' && activity.entityId && !isDeletedExpense) {
         router.push(`/(expense)/${activity.entityId}`);
       } else if (activity.groupId) {
         router.push(`/(group)/${activity.groupId}`);
@@ -173,6 +178,37 @@ export default function ActivityScreen() {
                     ? <ActivityIndicator color="#FFFFFF" size="small" />
                     : <Text style={styles.acceptInviteText}>Accept & Join</Text>}
                 </TouchableOpacity>
+              </View>
+            )}
+            {activityType === 'expense_deleted' && (
+              <View style={styles.restoreRow}>
+                {activity.isRestored ? (
+                  <View style={styles.restoredBadge}>
+                    <Text style={styles.restoredText}>Restored</Text>
+                  </View>
+                ) : activity.canRestore ? (
+                  <TouchableOpacity
+                    style={styles.restoreButton}
+                    disabled={restoreExpense.isPending}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      restoreExpense.mutate(activity.entityId, {
+                        onError: (error: any) => {
+                          Alert.alert(
+                            'Restore failed',
+                            error.response?.data?.error || error.message || 'The transaction could not be restored.',
+                          );
+                        },
+                      });
+                    }}
+                  >
+                    {restoreExpense.isPending && restoreExpense.variables === activity.entityId ? (
+                      <ActivityIndicator color={THEME.primary} size="small" />
+                    ) : (
+                      <Text style={styles.restoreButtonText}>Restore transaction</Text>
+                    )}
+                  </TouchableOpacity>
+                ) : null}
               </View>
             )}
           </View>
@@ -258,6 +294,24 @@ const styles = StyleSheet.create({
   declineInviteText: { color: THEME.textMuted, fontSize: 12, fontWeight: '700' },
   acceptInviteButton: { minWidth: 100, alignItems: 'center', backgroundColor: THEME.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   acceptInviteText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  restoreRow: { flexDirection: 'row', marginTop: 10 },
+  restoreButton: {
+    minHeight: 34,
+    justifyContent: 'center',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(99,102,241,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(99,102,241,0.35)',
+  },
+  restoreButtonText: { color: THEME.primary, fontSize: 12, fontWeight: '800' },
+  restoredBadge: {
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(34,197,94,0.12)',
+  },
+  restoredText: { color: '#22C55E', fontSize: 12, fontWeight: '800' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { color: THEME.textMuted, marginTop: 12, fontSize: 15 },
   listContainer: { padding: 16, paddingBottom: 32 },

@@ -34,7 +34,6 @@ export default function LoginScreen() {
 
       // Update Zustand Auth Store
       loginStore(user, accessToken, refreshToken);
-      Alert.alert('Welcome', `Logged in successfully as ${user.name}`);
       
       // Navigate to dashboard tab using Expo Router path
       router.replace('/(tabs)/dashboard');
@@ -86,6 +85,13 @@ export default function LoginScreen() {
           value={password}
           onChangeText={setPassword}
         />
+
+        <TouchableOpacity
+          style={styles.forgotPassword}
+          onPress={() => router.push('/(auth)/forgot-password')}
+        >
+          <Text style={styles.linkText}>Forgot password?</Text>
+        </TouchableOpacity>
 
         <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
           {loading ? (
@@ -169,6 +175,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 10,
+  },
+  forgotPassword: {
+    alignSelf: 'flex-end',
+    marginTop: -6,
+    marginBottom: 8,
   },
   buttonText: {
     color: '#ffffff',

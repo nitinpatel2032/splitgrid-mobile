@@ -72,7 +72,7 @@ export default function RegisterScreen() {
         <Text style={styles.label}>Password *</Text>
         <TextInput
           style={styles.input}
-          placeholder="Min 6 characters"
+          placeholder="Min 8 characters"
           placeholderTextColor={THEME.textMuted}
           secureTextEntry
           value={password}

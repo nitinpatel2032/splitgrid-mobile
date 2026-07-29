@@ -29,11 +29,13 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
+import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
 
 export default function GroupDetailsScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
+  const { formatDisplayMinor } = useCurrencyConversion();
 
   const groupId = (params.id as string) || 'mock-group-id';
   const [activeTab, setActiveTab] = useState<'expenses' | 'balances' | 'settings'>('expenses');
@@ -617,8 +619,8 @@ export default function GroupDetailsScreen() {
         </View>
       </View>
       <View style={styles.expenseRight}>
-        <Text style={styles.expenseAmount}>{groupCurrencySymbol}{(item.amount / 100).toFixed(2)}</Text>
-        <Text style={styles.expenseSubtext}>Your share: {groupCurrencySymbol}{(item.myShare / 100).toFixed(2)}</Text>
+        <Text style={styles.expenseAmount}>{formatDisplayMinor(item.amount, mockGroup.baseCurrency)}</Text>
+        <Text style={styles.expenseSubtext}>Your share: {formatDisplayMinor(item.myShare, mockGroup.baseCurrency)}</Text>
       </View>
     </TouchableOpacity>
     );
@@ -890,7 +892,7 @@ export default function GroupDetailsScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>Total Spent</Text>
-            <Text style={styles.statValue}>{groupCurrencySymbol}{(mockGroup.totalSpending / 100).toFixed(2)}</Text>
+        <Text style={styles.statValue}>{formatDisplayMinor(mockGroup.totalSpending, mockGroup.baseCurrency)}</Text>
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>Your Balance</Text>
@@ -900,8 +902,8 @@ export default function GroupDetailsScreen() {
                 { color: mockGroup.myNetBalance >= 0 ? THEME.success : THEME.warning },
               ]}
             >
-              {mockGroup.myNetBalance >= 0 ? '+' : ''}
-              {groupCurrencySymbol}{(mockGroup.myNetBalance / 100).toFixed(2)}
+              {mockGroup.myNetBalance >= 0 ? '+' : '-'}
+              {formatDisplayMinor(Math.abs(mockGroup.myNetBalance), mockGroup.baseCurrency)}
             </Text>
           </View>
         </View>
@@ -985,7 +987,7 @@ export default function GroupDetailsScreen() {
                 </View>
                 
                 <Text style={styles.budgetCardSpendingText}>
-                  Spent: {groupCurrencySymbol}{(spent / 100).toFixed(2)} of {groupCurrencySymbol}{(budget / 100).toFixed(2)}
+                  Spent: {formatDisplayMinor(spent, mockGroup.baseCurrency)} of {formatDisplayMinor(budget, mockGroup.baseCurrency)}
                 </Text>
                 
                 <View style={styles.budgetBarBackground}>
@@ -1021,7 +1023,7 @@ export default function GroupDetailsScreen() {
                   </Text>
                 </View>
                 <Text style={[styles.memberName, { color: nb.balance >= 0 ? THEME.success : THEME.danger }]}>
-                  {nb.balance >= 0 ? '+' : ''}{groupCurrencySymbol}{(nb.balance / 100).toFixed(2)}
+                  {nb.balance >= 0 ? '+' : '-'}{formatDisplayMinor(Math.abs(nb.balance), mockGroup.baseCurrency)}
                 </Text>
               </View>
             ))}
@@ -1054,7 +1056,7 @@ export default function GroupDetailsScreen() {
                   <Text style={styles.debtUser}>{debt.toName}</Text>
                 </View>
                 <View style={styles.debtActionRow}>
-                  <Text style={styles.debtAmount}>{groupCurrencySymbol}{(debt.amount / 100).toFixed(2)}</Text>
+              <Text style={styles.debtAmount}>{formatDisplayMinor(debt.amount, mockGroup.baseCurrency)}</Text>
                   <TouchableOpacity
                     style={styles.settleButton}
                     onPress={() => {
@@ -1107,7 +1109,7 @@ export default function GroupDetailsScreen() {
                       <View style={styles.analyticsLabelRow}>
                         <Text style={styles.analyticsLabel}>{label}</Text>
                         <Text style={styles.analyticsValue}>
-                          {groupCurrencySymbol}{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
+                          {formatDisplayMinor(item.amount, mockGroup.baseCurrency)} ({item.percentage.toFixed(0)}%)
                         </Text>
                       </View>
                       <View style={styles.progressBarBackground}>
@@ -1131,7 +1133,7 @@ export default function GroupDetailsScreen() {
                     <View style={styles.analyticsLabelRow}>
                       <Text style={styles.analyticsLabel}>{item.name}</Text>
                       <Text style={styles.analyticsValue}>
-                        {groupCurrencySymbol}{(item.amount / 100).toFixed(2)} ({item.percentage.toFixed(0)}%)
+                        {formatDisplayMinor(item.amount, mockGroup.baseCurrency)} ({item.percentage.toFixed(0)}%)
                       </Text>
                     </View>
                     <View style={styles.progressBarBackground}>
