@@ -9,6 +9,8 @@ export interface UserProfile {
   id: string;
   email: string;
   name: string;
+  username?: string;
+  phone?: string;
   defaultCurrency: string;
   avatarUrl?: string;
   upiId?: string;

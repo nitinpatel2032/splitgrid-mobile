@@ -6,8 +6,10 @@ export interface FriendListItem {
   friendshipId: string | null;
   name: string;
   email: string;
+  username?: string;
   avatarUrl?: string;
   sharedGroupCount: number;
+  unreadCount: number;
 }
 
 export interface FriendSharedGroup {
@@ -66,17 +68,39 @@ export function usePendingFriends() {
   });
 }
 
+export interface FriendSearchResult {
+  id: string;
+  name: string;
+  username?: string;
+  phoneHint?: string;
+  avatarUrl?: string;
+  relationshipStatus: 'none' | 'pending' | 'accepted' | 'blocked';
+}
+
+export function useFriendSearch(query: string) {
+  return useQuery<FriendSearchResult[]>({
+    queryKey: ['friend-search', query],
+    queryFn: async () => {
+      const { data } = await api.get('/friends/search', { params: { q: query } });
+      return data.data;
+    },
+    enabled: query.trim().length >= 3,
+    staleTime: 15_000,
+  });
+}
+
 // Send friend request
 export function useSendFriendRequest() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (email: string) => {
-      const { data } = await api.post('/friends/request', { email });
+    mutationFn: async (identifier: string) => {
+      const { data } = await api.post('/friends/request', { identifier });
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friends-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['friend-search'] });
     },
   });
 }

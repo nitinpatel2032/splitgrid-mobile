@@ -25,6 +25,10 @@ export default function ProfileScreen() {
 
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(user?.name || '');
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [usernameValue, setUsernameValue] = useState(user?.username || '');
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneValue, setPhoneValue] = useState(user?.phone || '');
   const [editingCurrency, setEditingCurrency] = useState(false);
   const [editingUpi, setEditingUpi] = useState(false);
   const [upiValue, setUpiValue] = useState(user?.upiId || '');
@@ -56,6 +60,8 @@ export default function ProfileScreen() {
   const updateProfileMutation = useMutation({
     mutationFn: async (fields: { 
       name?: string; 
+      username?: string;
+      phone?: string;
       defaultCurrency?: string; 
       upiId?: string | null;
       notificationPreferences?: {
@@ -76,6 +82,8 @@ export default function ProfileScreen() {
             id: updated.id,
             email: updated.email,
             name: updated.name,
+            username: updated.username,
+            phone: updated.phone,
             defaultCurrency: updated.defaultCurrency,
             avatarUrl: updated.avatarUrl,
             upiId: updated.upiId,
@@ -112,6 +120,29 @@ export default function ProfileScreen() {
         onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update'),
       }
     );
+  };
+
+  const handleSaveUsername = () => {
+    const username = usernameValue.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+      Alert.alert('Invalid username', 'Use 3-24 lowercase letters, numbers, or underscores.');
+      return;
+    }
+    updateProfileMutation.mutate({ username }, {
+      onSuccess: () => setEditingUsername(false),
+      onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update username'),
+    });
+  };
+
+  const handleSavePhone = () => {
+    if (phoneValue.replace(/\D/g, '').length < 7) {
+      Alert.alert('Invalid mobile number', 'Enter a valid mobile number including country code.');
+      return;
+    }
+    updateProfileMutation.mutate({ phone: phoneValue.trim() }, {
+      onSuccess: () => setEditingPhone(false),
+      onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update mobile number'),
+    });
   };
 
   const handleSelectCurrency = (curr: string) => {
@@ -318,6 +349,63 @@ export default function ProfileScreen() {
             <Text style={styles.fieldLabel}>Email</Text>
           </View>
           <Text style={[styles.fieldValue, { color: THEME.textMuted }]}>{user?.email}</Text>
+        </View>
+
+        <View style={styles.fieldCard}>
+          <View style={styles.fieldRow}>
+            <Text style={styles.fieldLabel}>Username</Text>
+            {!editingUsername && (
+              <TouchableOpacity onPress={() => { setEditingUsername(true); setUsernameValue(user?.username || ''); }}>
+                <Text style={styles.editLink}>Edit</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {editingUsername ? (
+            <View style={styles.editRow}>
+              <TextInput
+                style={styles.editInput}
+                value={usernameValue}
+                onChangeText={(value) => setUsernameValue(value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                autoCapitalize="none"
+                maxLength={24}
+                placeholder="your_username"
+                placeholderTextColor={THEME.textMuted}
+              />
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveUsername}>
+                <Text style={styles.saveBtnText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Text style={styles.fieldValue}>{user?.username ? `@${user.username}` : 'Set a username so friends can find you'}</Text>
+          )}
+        </View>
+
+        <View style={styles.fieldCard}>
+          <View style={styles.fieldRow}>
+            <Text style={styles.fieldLabel}>Mobile Number</Text>
+            {!editingPhone && (
+              <TouchableOpacity onPress={() => { setEditingPhone(true); setPhoneValue(user?.phone || ''); }}>
+                <Text style={styles.editLink}>Edit</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {editingPhone ? (
+            <View style={styles.editRow}>
+              <TextInput
+                style={styles.editInput}
+                value={phoneValue}
+                onChangeText={setPhoneValue}
+                keyboardType="phone-pad"
+                placeholder="+91 9876543210"
+                placeholderTextColor={THEME.textMuted}
+              />
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSavePhone}>
+                <Text style={styles.saveBtnText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Text style={styles.fieldValue}>{user?.phone || 'Set a mobile number so friends can find you'}</Text>
+          )}
         </View>
 
         {/* Currency picker */}

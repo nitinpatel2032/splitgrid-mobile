@@ -60,6 +60,12 @@ export function useWebSockets() {
       queryClient.invalidateQueries({ queryKey: ['group-invitations'] });
     };
 
+    const handleFriendsUpdated = () => {
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['friends-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['friend-search'] });
+    };
+
     const handleGroupDataUpdated = (data: any) => {
       console.log('📡 Real-time update: group_data_updated', data);
       
@@ -86,6 +92,7 @@ export function useWebSockets() {
 
     activeSocket.on('connect', handleConnect);
     activeSocket.on('notifications_updated', handleNotificationsUpdated);
+    activeSocket.on('friends_updated', handleFriendsUpdated);
     activeSocket.on('group_data_updated', handleGroupDataUpdated);
     activeSocket.on('expense_comments_updated', handleCommentsUpdated);
 
@@ -97,6 +104,7 @@ export function useWebSockets() {
     return () => {
       activeSocket.off('connect', handleConnect);
       activeSocket.off('notifications_updated', handleNotificationsUpdated);
+      activeSocket.off('friends_updated', handleFriendsUpdated);
       activeSocket.off('group_data_updated', handleGroupDataUpdated);
       activeSocket.off('expense_comments_updated', handleCommentsUpdated);
     };

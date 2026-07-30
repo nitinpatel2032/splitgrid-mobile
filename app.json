@@ -1,10 +1,23 @@
 {
+  "name": "SplitGrid",
+  "slug": "splitgrid",
+  "scheme": "splitgrid",
+  "icon": "./assets/splitgrid-icon.png",
+  "web": {
+    "output": "static",
+    "bundler": "metro"
+  },
   "ios": {
     "infoPlist": {
       "NSAppTransportSecurity": {
         "NSAllowsArbitraryLoads": false
       }
     }
+  },
+  "android": {
+    "package": "com.nitinpatel.splitgrid",
+    "versionCode": 2,
+    "icon": "./assets/splitgrid-icon.png"
   },
   "plugins": [
     "expo-secure-store",
@@ -16,6 +29,13 @@
           "usesCleartextTraffic": false
         }
       }
-    ]
-  ]
+    ],
+    "expo-font"
+  ],
+  "extra": {
+    "eas": {
+      "projectId": "9302c393-e582-4a57-9a21-121b4f7fabf1"
+    }
+  },
+  "owner": "nitin_patel"
 }

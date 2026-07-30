@@ -14,6 +14,7 @@ import {
 import { useRouter } from 'expo-router';
 import {
   useFriendsList,
+  useFriendSearch,
   usePendingFriends,
   useSendFriendRequest,
   useRespondFriendRequest,
@@ -23,7 +24,7 @@ import { PageHeader } from '../../ui/PageHeader';
 import { THEME, UI } from '../../ui/theme';
 
 export default function FriendsScreen() {
-  const [searchEmail, setSearchEmail] = useState('');
+  const [friendIdentifier, setFriendIdentifier] = useState('');
   const [friendSearch, setFriendSearch] = useState('');
   const router = useRouter();
 
@@ -34,6 +35,7 @@ export default function FriendsScreen() {
   // React Query endpoints
   const { data: friendsList, isLoading: friendsLoading, isRefetching: friendsRefreshing, refetch: refetchFriends } = useFriendsList();
   const { data: pendingRequests, isLoading: pendingLoading, isRefetching: pendingRefreshing, refetch: refetchPending } = usePendingFriends();
+  const { data: searchResults = [], isFetching: searchingUsers } = useFriendSearch(friendIdentifier.trim());
 
   const sendRequestMutation = useSendFriendRequest();
   const respondRequestMutation = useRespondFriendRequest();
@@ -43,17 +45,16 @@ export default function FriendsScreen() {
     refetchPending();
   }, []);
 
-  const handleAddFriend = () => {
-    const email = searchEmail.trim();
-    if (!email || !email.includes('@')) {
-      Alert.alert('Error', 'Please enter a valid email address');
+  const handleAddFriend = (identifier = friendIdentifier.trim()) => {
+    if (identifier.length < 3) {
+      Alert.alert('Search friends', 'Enter a username or mobile number.');
       return;
     }
 
-    sendRequestMutation.mutate(email, {
+    sendRequestMutation.mutate(identifier, {
       onSuccess: () => {
-        setSearchEmail('');
-        Alert.alert('Success', `Friend request sent to ${email}`);
+        setFriendIdentifier('');
+        Alert.alert('Request sent', `Friend request sent to ${identifier}`);
         refetchPending();
       },
       onError: (err: any) => {
@@ -118,6 +119,18 @@ export default function FriendsScreen() {
         </View>
 
         <View style={styles.friendRight}>
+          {(item.unreadCount || 0) > 0 && (
+            <TouchableOpacity
+              style={styles.unreadBadge}
+              onPress={(event) => {
+                event.stopPropagation();
+                openChat();
+              }}
+            >
+              <Text style={styles.unreadBell}>🔔</Text>
+              <Text style={styles.unreadCount}>{item.unreadCount > 99 ? '99+' : item.unreadCount}</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={`Chat with ${item.name}`}
@@ -159,21 +172,48 @@ export default function FriendsScreen() {
       <View style={styles.searchCard}>
         <TextInput
           style={styles.input}
-          placeholder="Enter friend's email address..."
+          placeholder="Search username or mobile number"
           placeholderTextColor={THEME.textMuted}
-          keyboardType="email-address"
           autoCapitalize="none"
-          value={searchEmail}
-          onChangeText={setSearchEmail}
+          value={friendIdentifier}
+          onChangeText={setFriendIdentifier}
         />
-        <TouchableOpacity style={styles.addButton} onPress={handleAddFriend} disabled={sendRequestMutation.isPending}>
-          {sendRequestMutation.isPending ? (
+        <TouchableOpacity style={styles.addButton} onPress={() => handleAddFriend()} disabled={sendRequestMutation.isPending || searchingUsers}>
+          {sendRequestMutation.isPending || searchingUsers ? (
             <ActivityIndicator color="#ffffff" size="small" />
           ) : (
             <Text style={styles.addButtonText}>Add</Text>
           )}
         </TouchableOpacity>
       </View>
+
+      {friendIdentifier.trim().length >= 3 && searchResults.length > 0 && (
+        <View style={styles.searchResults}>
+          {searchResults.map((result) => (
+            <View key={result.id} style={styles.searchResultRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pendingName}>{result.name}</Text>
+                <Text style={styles.pendingEmail}>
+                  {result.username ? `@${result.username}` : result.phoneHint || 'SplitGrid user'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.acceptBtn, result.relationshipStatus !== 'none' && styles.disabledButton]}
+                disabled={result.relationshipStatus !== 'none' || sendRequestMutation.isPending}
+                onPress={() => handleAddFriend(result.username || friendIdentifier.trim())}
+              >
+                <Text style={styles.acceptBtnText}>
+                  {result.relationshipStatus === 'accepted'
+                    ? 'Friends'
+                    : result.relationshipStatus === 'pending'
+                      ? 'Pending'
+                      : 'Add'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Pending Invitations Section */}
       {pendingRequests && pendingRequests.length > 0 && (
@@ -183,7 +223,9 @@ export default function FriendsScreen() {
             <View key={req.requestId} style={styles.pendingCard}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.pendingName}>{req.sender.name}</Text>
-                <Text style={styles.pendingEmail}>{req.sender.email}</Text>
+                <Text style={styles.pendingEmail}>
+                  {req.sender.username ? `@${req.sender.username}` : req.sender.phoneHint || 'SplitGrid user'}
+                </Text>
               </View>
               <View style={styles.pendingActions}>
                 <TouchableOpacity
@@ -243,7 +285,7 @@ export default function FriendsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Text style={styles.emptyStateText}>
-                {friendSearch ? 'No friends match your search.' : 'No friends added yet. Enter an email above to connect!'}
+                {friendSearch ? 'No friends match your search.' : 'No friends yet. Search by username or mobile number above.'}
               </Text>
             </View>
           }
@@ -396,6 +438,22 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
+  searchResults: {
+    backgroundColor: THEME.card,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    marginTop: -12,
+    marginBottom: 20,
+    overflow: 'hidden',
+  },
+  searchResultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.border,
+  },
   friendInfo: {
     flex: 1,
     marginLeft: 12,
@@ -432,7 +490,19 @@ const styles = StyleSheet.create({
   },
   friendRight: {
     alignItems: 'flex-end',
+    gap: 6,
   },
+  unreadBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  unreadBell: { fontSize: 11, marginRight: 3 },
+  unreadCount: { color: THEME.danger, fontSize: 11, fontWeight: '800' },
+  disabledButton: { opacity: 0.5 },
   chatBtn: {
     paddingVertical: 6,
     paddingHorizontal: 12,

@@ -39,6 +39,7 @@ export default function FriendChatScreen() {
     queryKey,
     queryFn: async () => {
       const response = await api.get(`/friends/${friendId}/messages`);
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
       return response.data.data;
     },
     enabled: !!friendId,

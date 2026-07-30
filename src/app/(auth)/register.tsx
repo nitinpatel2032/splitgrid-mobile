@@ -16,6 +16,7 @@ import { THEME } from '../../ui/theme';
 export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -23,14 +24,18 @@ export default function RegisterScreen() {
   const router = useRouter();
 
   const handleRegister = async () => {
-    if (!name.trim() || !email.trim() || !password.trim()) {
+    if (!name.trim() || !username.trim() || !email.trim() || !password.trim()) {
       Alert.alert('Error', 'Please fill in all required fields');
+      return;
+    }
+    if (!/^[a-z0-9_]{3,24}$/.test(username.trim().toLowerCase())) {
+      Alert.alert('Error', 'Username must be 3-24 letters, numbers, or underscores.');
       return;
     }
 
     setLoading(true);
     try {
-      await api.post('/auth/register', { name, email, password, phone });
+      await api.post('/auth/register', { name, username: username.trim().toLowerCase(), email, password, phone });
       Alert.alert('Registration Successful', 'Verification code sent to your email.');
       router.push({ pathname: '/(auth)/verify-email', params: { email } });
     } catch (error: any) {
@@ -67,6 +72,17 @@ export default function RegisterScreen() {
           autoCapitalize="none"
           value={email}
           onChangeText={setEmail}
+        />
+
+        <Text style={styles.label}>Username *</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="john_doe"
+          placeholderTextColor={THEME.textMuted}
+          autoCapitalize="none"
+          value={username}
+          onChangeText={(value) => setUsername(value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+          maxLength={24}
         />
 
         <Text style={styles.label}>Password *</Text>
