@@ -68,6 +68,7 @@ export function useWebSockets() {
 
     const handleGroupDataUpdated = (data: any) => {
       console.log('📡 Real-time update: group_data_updated', data);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       
       // OPTIMIZATION: If the current user triggered the update, ignore it on the socket channel
       // since the client already updated its state locally on HTTP resolution!

@@ -23,6 +23,7 @@ import {
   useGroupPendingInvitations,
   useCancelGroupInvitation,
   useSendEmailInvite,
+  useRemoveGroupMember,
 } from '../../hooks/useExpenses';
 import { useAuthStore } from '../../store/authStore';
 import * as Print from 'expo-print';
@@ -89,6 +90,7 @@ export default function GroupDetailsScreen() {
   const { data: pendingInvitations, refetch: refetchPending } = useGroupPendingInvitations(groupId);
   const cancelInvitationMutation = useCancelGroupInvitation(groupId);
   const sendEmailInviteMutation = useSendEmailInvite(groupId);
+  const removeMemberMutation = useRemoveGroupMember(groupId);
 
   // Rich fallback mock data
   const mockGroup = group || {
@@ -133,6 +135,7 @@ export default function GroupDetailsScreen() {
     (m: any) => m.email === currentUser?.email || m.id === currentUser?.id || m.userId === currentUser?.id
   );
   const isAdmin = currentMember?.role === 'admin';
+  const isOwner = String(mockGroup.createdBy || '') === String(currentUser?.id || '');
 
   const handleAddMember = () => {
     if (!newMemberEmail.trim() || !newMemberEmail.includes('@')) {
@@ -740,6 +743,28 @@ export default function GroupDetailsScreen() {
                 <Text style={styles.adminBadgeText}>Admin</Text>
               </View>
             )}
+            {isOwner && m.id !== currentUser?.id && (
+              <TouchableOpacity
+                style={styles.removeMemberButton}
+                disabled={removeMemberMutation.isPending}
+                onPress={() => Alert.alert(
+                  'Remove member?',
+                  `${m.name} can only be removed if their group balance is zero.`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Remove',
+                      style: 'destructive',
+                      onPress: () => removeMemberMutation.mutate(m.id, {
+                        onError: (error: any) => Alert.alert('Cannot remove member', error.response?.data?.error || error.message),
+                      }),
+                    },
+                  ],
+                )}
+              >
+                <Text style={styles.removeMemberButtonText}>Remove</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ))}
       </View>
@@ -842,10 +867,10 @@ export default function GroupDetailsScreen() {
         </View>
 
         {/* Divider line if Admin */}
-        {isAdmin && <View style={styles.dangerDivider} />}
+        {isOwner && <View style={styles.dangerDivider} />}
 
         {/* Delete Group Row */}
-        {isAdmin && (
+        {isOwner && (
           <View style={styles.dangerRow}>
             <View style={styles.dangerTextContainer}>
               <Text style={styles.dangerRowTitle}>Delete Group</Text>
@@ -1341,6 +1366,15 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   adminBadgeText: { color: THEME.primary, fontSize: 10, fontWeight: 'bold' },
+  removeMemberButton: {
+    marginLeft: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.45)',
+  },
+  removeMemberButtonText: { color: THEME.danger, fontSize: 11, fontWeight: '700' },
 
   addMemberCard: {
     backgroundColor: THEME.card,

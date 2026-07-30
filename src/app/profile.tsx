@@ -683,12 +683,14 @@ export default function ProfileScreen() {
           updateAvailable ? (
             <TouchableOpacity style={styles.updateCard} onPress={handleAppUpdate}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.updateTitle}>New update available</Text>
+                <Text style={styles.updateTitle}>Update app</Text>
                 <Text style={styles.updateSubtitle}>
-                  Build {androidVersion?.latestVersionCode} · Tap to download and install
+                  Build {androidVersion?.latestVersionCode} is available
                 </Text>
               </View>
-              <Text style={styles.updateArrow}>↓</Text>
+              <View style={styles.updateAction}>
+                <Text style={styles.updateActionText}>Download</Text>
+              </View>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -861,6 +863,8 @@ const styles = StyleSheet.create({
   updateTitle: { color: THEME.text, fontSize: 14, fontWeight: '800' },
   updateSubtitle: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
   updateArrow: { color: THEME.primary, fontSize: 24, fontWeight: '700', marginLeft: 12 },
+  updateAction: { backgroundColor: THEME.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginLeft: 12 },
+  updateActionText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   checkUpdateButton: { alignItems: 'center', paddingVertical: 10, marginTop: 4 },
   checkUpdateText: { color: THEME.accent, fontSize: 13, fontWeight: '700' },
   switchRow: {

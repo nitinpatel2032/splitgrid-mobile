@@ -322,6 +322,36 @@ export function useDeleteGroup(groupId: string) {
   });
 }
 
+export function useRestoreGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (groupId: string) => {
+      const { data } = await api.post(`/groups/${groupId}/restore`);
+      return data.data;
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['group'] });
+    },
+  });
+}
+
+export function useRemoveGroupMember(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (memberId: string) => {
+      const { data } = await api.delete(`/groups/${groupId}/members/${memberId}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-details', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances', groupId] });
+    },
+  });
+}
+
 // Hook to fetch pending (sent) invitations for a group
 export function useGroupPendingInvitations(groupId: string) {
   return useQuery({
@@ -381,7 +411,50 @@ export function useSettlementHistory(groupId?: string) {
         notes?: string;
         status: string;
         date: string;
+        canDelete: boolean;
       }>;
+    },
+  });
+}
+
+export function useDeleteSettlement(groupId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (settlementId: string) => {
+      const { data } = await api.delete(`/settlements/${settlementId}`);
+      return data.data;
+    },
+    onMutate: async (settlementId) => {
+      const key = ['settlements', groupId];
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<any[]>(key);
+      queryClient.setQueryData<any[]>(key, (current = []) => current.filter((item) => item.id !== settlementId));
+      return { previous, key };
+    },
+    onError: (_error, _id, context) => {
+      if (context?.previous) queryClient.setQueryData(context.key, context.previous);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['settlements', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances'] });
+    },
+  });
+}
+
+export function useRestoreSettlement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (settlementId: string) => {
+      const { data } = await api.post(`/settlements/${settlementId}/restore`);
+      return data.data;
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['settlements'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances'] });
     },
   });
 }

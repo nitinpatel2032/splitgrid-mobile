@@ -14,6 +14,8 @@ import {
   useMarkNotificationsRead,
   useNotifications,
   useRestoreExpense,
+  useRestoreGroup,
+  useRestoreSettlement,
   useRespondGroupInvitation,
 } from '../../hooks/useExpenses';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -56,6 +58,8 @@ export default function ActivityScreen() {
   const { data: groupInvitations, refetch: refetchInvitations } = useGroupInvitations();
   const respondInvitation = useRespondGroupInvitation();
   const restoreExpense = useRestoreExpense();
+  const restoreGroup = useRestoreGroup();
+  const restoreSettlement = useRestoreSettlement();
 
   useEffect(() => {
     refetch();
@@ -180,7 +184,7 @@ export default function ActivityScreen() {
                 </TouchableOpacity>
               </View>
             )}
-            {activityType === 'expense_deleted' && (
+            {['expense_deleted', 'group_deleted', 'settlement_deleted'].includes(activityType) && (
               <View style={styles.restoreRow}>
                 {activity.isRestored ? (
                   <View style={styles.restoredBadge}>
@@ -189,10 +193,15 @@ export default function ActivityScreen() {
                 ) : activity.canRestore ? (
                   <TouchableOpacity
                     style={styles.restoreButton}
-                    disabled={restoreExpense.isPending}
+                    disabled={restoreExpense.isPending || restoreGroup.isPending || restoreSettlement.isPending}
                     onPress={(event) => {
                       event.stopPropagation();
-                      restoreExpense.mutate(activity.entityId, {
+                      const mutation = activity.entityModel === 'Group'
+                        ? restoreGroup
+                        : activity.entityModel === 'Settlement'
+                          ? restoreSettlement
+                          : restoreExpense;
+                      mutation.mutate(activity.entityId, {
                         onError: (error: any) => {
                           Alert.alert(
                             'Restore failed',
@@ -202,10 +211,12 @@ export default function ActivityScreen() {
                       });
                     }}
                   >
-                    {restoreExpense.isPending && restoreExpense.variables === activity.entityId ? (
+                    {(restoreExpense.isPending || restoreGroup.isPending || restoreSettlement.isPending) ? (
                       <ActivityIndicator color={THEME.primary} size="small" />
                     ) : (
-                      <Text style={styles.restoreButtonText}>Restore transaction</Text>
+                      <Text style={styles.restoreButtonText}>
+                        {activity.entityModel === 'Group' ? 'Restore group' : activity.entityModel === 'Settlement' ? 'Restore settlement' : 'Restore expense'}
+                      </Text>
                     )}
                   </TouchableOpacity>
                 ) : null}

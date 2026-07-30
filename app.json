@@ -16,12 +16,20 @@
   },
   "android": {
     "package": "com.nitinpatel.splitgrid",
-    "versionCode": 4,
+    "versionCode": 5,
     "icon": "./assets/splitgrid-icon.png"
   },
   "plugins": [
     "expo-secure-store",
     "expo-asset",
+    [
+      "expo-image-picker",
+      {
+        "photosPermission": "Allow SplitGrid to attach receipt images to expenses.",
+        "cameraPermission": "Allow SplitGrid to photograph and scan receipts.",
+        "microphonePermission": false
+      }
+    ],
     [
       "expo-build-properties",
       {

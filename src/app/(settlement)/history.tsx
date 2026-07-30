@@ -5,9 +5,11 @@ import {
   StyleSheet,
   FlatList,
   ActivityIndicator,
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useSettlementHistory } from '../../hooks/useExpenses';
+import { useDeleteSettlement, useSettlementHistory } from '../../hooks/useExpenses';
 import { useAuthStore } from '../../store/authStore';
 import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
@@ -32,6 +34,7 @@ export default function SettlementHistoryScreen() {
 
   const currentUser = useAuthStore((state) => state.user);
   const { data: settlements, isLoading, refetch } = useSettlementHistory(groupId);
+  const deleteSettlement = useDeleteSettlement(groupId);
 
   const renderItem = ({ item }: any) => {
     const isISent = item.sender.email === currentUser?.email || item.sender.id === currentUser?.id;
@@ -79,6 +82,28 @@ export default function SettlementHistoryScreen() {
           </View>
           <Text style={styles.currencyText}>{item.currency}</Text>
         </View>
+        {item.canDelete && (
+          <TouchableOpacity
+            style={styles.deleteButton}
+            disabled={deleteSettlement.isPending}
+            onPress={() => Alert.alert(
+              'Delete settlement?',
+              'Balances will be recalculated. You can restore it later from Activity.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete',
+                  style: 'destructive',
+                  onPress: () => deleteSettlement.mutate(item.id, {
+                    onError: (error: any) => Alert.alert('Delete failed', error.response?.data?.error || error.message),
+                  }),
+                },
+              ],
+            )}
+          >
+            <Text style={styles.deleteButtonText}>Delete settlement</Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   };
@@ -200,6 +225,8 @@ const styles = StyleSheet.create({
   },
   statusChipText: { color: THEME.success, fontSize: 10, fontWeight: 'bold' },
   currencyText: { color: THEME.textMuted, fontSize: 11 },
+  deleteButton: { alignSelf: 'flex-end', paddingTop: 10, paddingHorizontal: 2 },
+  deleteButtonText: { color: THEME.danger, fontSize: 12, fontWeight: '700' },
   emptyState: { alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 },
   emptyIcon: { fontSize: 48, marginBottom: 16 },
   emptyTitle: { color: THEME.text, fontSize: 20, fontWeight: 'bold', marginBottom: 8 },
