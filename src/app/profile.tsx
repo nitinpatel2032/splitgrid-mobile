@@ -8,8 +8,11 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Linking,
+  Platform,
   Switch,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,11 +20,34 @@ import { api } from '../services/api';
 import { THEME } from '../ui/theme';
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'];
+type AndroidVersionInfo = {
+  latestVersionCode: number;
+  apkUrl?: string;
+  releaseNotes?: string;
+};
 
 export default function ProfileScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, logout, login, accessToken, refreshToken } = useAuthStore();
+  const installedVersionCode = Number(
+    Constants.nativeBuildVersion || Constants.expoConfig?.android?.versionCode || 0
+  );
+  const appVersion = Constants.expoConfig?.version || '1.0.0';
+  const { data: androidVersion, isFetching: checkingUpdate, refetch: checkForUpdate } = useQuery<AndroidVersionInfo>({
+    queryKey: ['android-app-version'],
+    queryFn: async () => {
+      const { data } = await api.get('/app/android-version');
+      return data.data;
+    },
+    enabled: Platform.OS === 'android',
+    staleTime: 15 * 60 * 1000,
+    retry: 1,
+  });
+  const updateAvailable = Boolean(
+    androidVersion?.apkUrl
+    && androidVersion.latestVersionCode > installedVersionCode
+  );
 
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(user?.name || '');
@@ -266,6 +292,23 @@ export default function ProfileScreen() {
         },
       },
     ]);
+  };
+
+  const handleAppUpdate = () => {
+    if (!androidVersion?.apkUrl) return;
+    Alert.alert(
+      'Update SplitGrid',
+      androidVersion.releaseNotes || 'A newer version of SplitGrid is available.',
+      [
+        { text: 'Later', style: 'cancel' },
+        {
+          text: 'Download',
+          onPress: () => {
+            void Linking.openURL(androidVersion.apkUrl!);
+          },
+        },
+      ],
+    );
   };
 
   const initialLetter = user?.name ? user.name.substring(0, 1).toUpperCase() : 'N';
@@ -633,13 +676,32 @@ export default function ProfileScreen() {
         <View style={styles.fieldCard}>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldLabel}>App Version</Text>
-            <Text style={styles.fieldValue}>1.0.0</Text>
-          </View>
-          <View style={[styles.fieldRow, { marginTop: 12, borderTopWidth: 1, borderTopColor: THEME.border, paddingTop: 12 }]}>
-            <Text style={styles.fieldLabel}>Backend</Text>
-            <Text style={[styles.fieldValue, { color: THEME.success }]}>● Connected</Text>
+            <Text style={styles.fieldValue}>{appVersion} ({installedVersionCode})</Text>
           </View>
         </View>
+        {Platform.OS === 'android' && (
+          updateAvailable ? (
+            <TouchableOpacity style={styles.updateCard} onPress={handleAppUpdate}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.updateTitle}>New update available</Text>
+                <Text style={styles.updateSubtitle}>
+                  Build {androidVersion?.latestVersionCode} · Tap to download and install
+                </Text>
+              </View>
+              <Text style={styles.updateArrow}>↓</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.checkUpdateButton}
+              onPress={() => checkForUpdate()}
+              disabled={checkingUpdate}
+            >
+              {checkingUpdate
+                ? <ActivityIndicator color={THEME.accent} size="small" />
+                : <Text style={styles.checkUpdateText}>Check for updates</Text>}
+            </TouchableOpacity>
+          )
+        )}
       </View>
 
       {/* Logout */}
@@ -786,6 +848,21 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   logoutText: { color: THEME.danger, fontSize: 16, fontWeight: 'bold' },
+  updateCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(99,102,241,0.12)',
+    borderWidth: 1,
+    borderColor: THEME.primary,
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 10,
+  },
+  updateTitle: { color: THEME.text, fontSize: 14, fontWeight: '800' },
+  updateSubtitle: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
+  updateArrow: { color: THEME.primary, fontSize: 24, fontWeight: '700', marginLeft: 12 },
+  checkUpdateButton: { alignItems: 'center', paddingVertical: 10, marginTop: 4 },
+  checkUpdateText: { color: THEME.accent, fontSize: 13, fontWeight: '700' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
