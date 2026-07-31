@@ -24,6 +24,7 @@ export interface UserProfile {
 
 type StoredSession = {
   user: UserProfile;
+  accessToken: string;
   refreshToken: string;
 };
 
@@ -61,7 +62,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   login: (user, accessToken, refreshToken) => {
     set({ user, accessToken, refreshToken, isAuthenticated: true, isLoading: false });
-    persistSession({ user, refreshToken });
+    persistSession({ user, accessToken, refreshToken });
   },
 
   logout: () => {
@@ -86,12 +87,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
         const stored = JSON.parse(storedValue) as StoredSession;
         if (!stored.refreshToken) throw new Error('Stored session is incomplete');
-
-        const response = await axios.post(`${API_BASE_URL}/auth/refresh-token`, {
+        set({
+          user: stored.user,
+          accessToken: stored.accessToken || null,
           refreshToken: stored.refreshToken,
+          isAuthenticated: true,
+          isLoading: false,
         });
-        const { accessToken, refreshToken, user } = response.data.data;
-        get().login(user, accessToken, refreshToken);
+
+        try {
+          const response = await axios.post(`${API_BASE_URL}/auth/refresh-token`, {
+            refreshToken: stored.refreshToken,
+          });
+          const { accessToken, refreshToken, user } = response.data.data;
+          get().login(user, accessToken, refreshToken);
+        } catch (error: any) {
+          if (error.response) throw error;
+          // Keep the encrypted local session while offline. It will refresh after reconnecting.
+        }
       } catch {
         clearPersistedSession();
         set({

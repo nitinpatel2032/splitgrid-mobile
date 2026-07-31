@@ -53,6 +53,7 @@ export default function AddSettlementScreen() {
 
     try {
       await api.post('/settlements', {
+        groupId: (params.groupId as string) || undefined,
         senderId: debt.from,
         receiverId: debt.to,
         amount: amountMinor,

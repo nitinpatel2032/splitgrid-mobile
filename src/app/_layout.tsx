@@ -1,9 +1,14 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { useWebSockets } from '../hooks/useWebSockets';
 import { THEME } from '../ui/theme';
+import { getQueuedExpenses, syncQueuedExpenses } from '../services/offlineExpenseQueue';
+import { useAuthStore } from '../store/authStore';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 
 // Initialize TanStack Query Client for API state caching
 const queryClient = new QueryClient({
@@ -17,7 +22,53 @@ const queryClient = new QueryClient({
 
 function AppWrapper({ children }: { children: React.ReactNode }) {
   useWebSockets();
-  return <>{children}</>;
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const [queueCount, setQueueCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const sync = useCallback(async () => {
+    const queued = await getQueuedExpenses();
+    setQueueCount(queued.length);
+    if (!isAuthenticated || !queued.length || syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncQueuedExpenses();
+      setQueueCount(result.remaining.length);
+      if (result.synced) {
+        queryClient.invalidateQueries({ queryKey: ['groups'] });
+        queryClient.invalidateQueries({ queryKey: ['group'] });
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [isAuthenticated, queryClient, syncing]);
+
+  useEffect(() => {
+    void sync();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sync();
+    });
+    const timer = setInterval(() => void sync(), 30000);
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [sync]);
+
+  return (
+    <View style={{ flex: 1 }}>
+      {children}
+      {queueCount > 0 && (
+        <TouchableOpacity style={styles.syncBanner} onPress={() => router.push('/offline-queue')}>
+          <Text style={styles.syncBannerText}>
+            {syncing ? 'Syncing offline expenses…' : `${queueCount} offline expense${queueCount === 1 ? '' : 's'} waiting • Tap to review`}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
 }
 
 export default function RootLayout() {
@@ -62,3 +113,8 @@ export default function RootLayout() {
     </QueryClientProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  syncBanner: { position: 'absolute', left: 12, right: 12, bottom: 14, minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 9, backgroundColor: '#312E81', borderWidth: 1, borderColor: THEME.primary },
+  syncBannerText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', textAlign: 'center' },
+});

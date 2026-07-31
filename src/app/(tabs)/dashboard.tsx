@@ -17,6 +17,7 @@ import { useGroupInvitations, useRespondGroupInvitation } from '../../hooks/useE
 import { PageHeader } from '../../ui/PageHeader';
 import { THEME } from '../../ui/theme';
 import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
+import { readOfflineCache, writeOfflineCache } from '../../services/offlineCache';
 
 export default function DashboardScreen() {
   const user = useAuthStore((state) => state.user);
@@ -27,8 +28,17 @@ export default function DashboardScreen() {
   const { data: groups, isLoading: groupsLoading, refetch: refetchGroups } = useQuery({
     queryKey: ['groups'],
     queryFn: async () => {
-      const { data } = await api.get('/groups');
-      return data.data;
+      try {
+        const { data } = await api.get('/groups');
+        await writeOfflineCache('groups', data.data);
+        return data.data;
+      } catch (error: any) {
+        if (!error.response) {
+          const cached = await readOfflineCache<any[]>('groups');
+          if (cached) return cached;
+        }
+        throw error;
+      }
     },
   });
 
@@ -123,6 +133,9 @@ export default function DashboardScreen() {
         subtitle="Your shared expenses at a glance"
         right={(
           <View style={styles.topBarRight}>
+            <TouchableOpacity style={styles.quickSplitIconBtn} onPress={() => router.push('/search')}>
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.accent }}>Search</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.quickSplitIconBtn} onPress={() => router.push('/bill-splitter')}>
               <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.accent }}>Quick Split</Text>
             </TouchableOpacity>

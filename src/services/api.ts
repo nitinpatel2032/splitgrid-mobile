@@ -78,6 +78,9 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       } catch (err) {
+        if (!(err as any)?.response) {
+          return Promise.reject(err);
+        }
         useAuthStore.getState().logout();
         router.replace('/(auth)/login');
         return Promise.reject(error);

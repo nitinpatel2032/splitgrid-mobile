@@ -11,6 +11,7 @@ import {
   TextInput,
   Switch,
   Share,
+  Modal,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -20,10 +21,18 @@ import {
   useUpdateGroupSettings,
   useLeaveGroup,
   useDeleteGroup,
+  usePermanentlyDeleteGroup,
   useGroupPendingInvitations,
   useCancelGroupInvitation,
   useSendEmailInvite,
   useRemoveGroupMember,
+  useSetGroupClosed,
+  useUpdateGroupMemberRole,
+  useSendPaymentReminder,
+  useRecurringExpenses,
+  useUpdateRecurringExpense,
+  useDeleteRecurringExpense,
+  useSettlementPlan,
 } from '../../hooks/useExpenses';
 import { useAuthStore } from '../../store/authStore';
 import * as Print from 'expo-print';
@@ -41,9 +50,12 @@ export default function GroupDetailsScreen() {
   const groupId = (params.id as string) || 'mock-group-id';
   const [activeTab, setActiveTab] = useState<'expenses' | 'balances' | 'settings'>('expenses');
   const [newMemberEmail, setNewMemberEmail] = useState('');
+  const [invitationMessage, setInvitationMessage] = useState('');
   const [expenseSearch, setExpenseSearch] = useState('');
   const [simplifyDebtsEnabled, setSimplifyDebtsEnabled] = useState<boolean | null>(null);
   const [budgetValue, setBudgetValue] = useState('');
+  const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
+  const [permanentDeleteConfirmation, setPermanentDeleteConfirmation] = useState('');
 
   // Fetch group data and balances via TanStack query
   const {
@@ -60,6 +72,12 @@ export default function GroupDetailsScreen() {
       setBudgetValue(group.monthlyBudget > 0 ? (group.monthlyBudget / 100).toString() : '');
     }
   }, [group?.monthlyBudget]);
+
+  useEffect(() => {
+    if (typeof group?.simplifyDebts === 'boolean') {
+      setSimplifyDebtsEnabled(group.simplifyDebts);
+    }
+  }, [groupId, group?.simplifyDebts]);
 
   const handleSaveBudget = () => {
     const val = parseFloat(budgetValue.trim());
@@ -87,10 +105,18 @@ export default function GroupDetailsScreen() {
   const updateSettingsMutation = useUpdateGroupSettings(groupId);
   const leaveGroupMutation = useLeaveGroup(groupId);
   const deleteGroupMutation = useDeleteGroup(groupId);
+  const permanentDeleteGroupMutation = usePermanentlyDeleteGroup(groupId);
   const { data: pendingInvitations, refetch: refetchPending } = useGroupPendingInvitations(groupId);
   const cancelInvitationMutation = useCancelGroupInvitation(groupId);
   const sendEmailInviteMutation = useSendEmailInvite(groupId);
   const removeMemberMutation = useRemoveGroupMember(groupId);
+  const setGroupClosedMutation = useSetGroupClosed(groupId);
+  const updateMemberRoleMutation = useUpdateGroupMemberRole(groupId);
+  const sendReminderMutation = useSendPaymentReminder(groupId);
+  const { data: recurringExpenses = [] } = useRecurringExpenses();
+  const updateRecurringMutation = useUpdateRecurringExpense();
+  const deleteRecurringMutation = useDeleteRecurringExpense();
+  const { data: settlementPlan } = useSettlementPlan(groupId);
 
   // Rich fallback mock data
   const mockGroup = group || {
@@ -134,7 +160,7 @@ export default function GroupDetailsScreen() {
   const currentMember = mockGroup.members?.find(
     (m: any) => m.email === currentUser?.email || m.id === currentUser?.id || m.userId === currentUser?.id
   );
-  const isAdmin = currentMember?.role === 'admin';
+  const isAdmin = currentMember?.role === 'admin' || currentMember?.role === 'owner' || String(mockGroup.createdBy || '') === String(currentUser?.id || '');
   const isOwner = String(mockGroup.createdBy || '') === String(currentUser?.id || '');
 
   const handleAddMember = () => {
@@ -162,9 +188,14 @@ export default function GroupDetailsScreen() {
               {
                 text: 'Send Email Invite',
                 onPress: () => {
-                  sendEmailInviteMutation.mutate(emailToAdd, {
+                  sendEmailInviteMutation.mutate({
+                    email: emailToAdd,
+                    message: invitationMessage.trim() || undefined,
+                  }, {
                     onSuccess: () => {
                       setNewMemberEmail('');
+                      setInvitationMessage('');
+                      refetchPending();
                       Alert.alert(
                         'Invitation Sent! 📧',
                         `An email invitation to register and join this group has been sent to ${emailToAdd}.`
@@ -189,6 +220,9 @@ export default function GroupDetailsScreen() {
     updateSettingsMutation.mutate(
       { simplifyDebts: value },
       {
+        onSuccess: (updated: any) => {
+          setSimplifyDebtsEnabled(updated.simplifyDebts);
+        },
         onError: () => {
           // Revert on failure
           setSimplifyDebtsEnabled(!value);
@@ -226,7 +260,7 @@ export default function GroupDetailsScreen() {
   const handleDeleteGroup = () => {
     Alert.alert(
       'Delete Group',
-      'This will permanently archive the group and all its expenses. This cannot be undone.',
+      'This will hide the group and its transactions. You can restore it later from Activity.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -235,7 +269,7 @@ export default function GroupDetailsScreen() {
           onPress: () => {
             deleteGroupMutation.mutate(undefined, {
               onSuccess: () => {
-                Alert.alert('Deleted', 'The group has been deleted.');
+                Alert.alert('Group deleted', 'You can restore this group from Activity.');
                 router.replace('/(tabs)/dashboard');
               },
               onError: (err: any) => {
@@ -245,6 +279,23 @@ export default function GroupDetailsScreen() {
           },
         },
       ]
+    );
+  };
+
+  const handleChangeRole = (member: any) => {
+    Alert.alert(
+      `Role for ${member.name}`,
+      'Admins can manage the group. Members can add expenses. View-only members cannot change financial data.',
+      [
+        ...(['admin', 'member', 'viewer'] as const).map((role) => ({
+          text: role === 'viewer' ? 'View only' : role.charAt(0).toUpperCase() + role.slice(1),
+          onPress: () => updateMemberRoleMutation.mutate(
+            { memberId: member.id, role },
+            { onError: (error: any) => Alert.alert('Role update failed', error.response?.data?.error || error.message) },
+          ),
+        })),
+        { text: 'Cancel', style: 'cancel' as const },
+      ],
     );
   };
   const handleExportCSV = async () => {
@@ -682,6 +733,16 @@ export default function GroupDetailsScreen() {
         </TouchableOpacity>
       </View>
 
+      <View style={[styles.settingsCard, { marginTop: 12 }]}>
+        <TouchableOpacity style={styles.exportRow} onPress={() => router.push({ pathname: '/(group)/report', params: { groupId, groupName: mockGroup.name } })}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.settingsTitle}>Monthly Reports</Text>
+            <Text style={styles.settingsSubtitle}>Categories, trends, member contributions and budget comparison.</Text>
+          </View>
+          <Text style={{ color: THEME.primary, fontSize: 20 }}>›</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Monthly Budget Setting */}
       <View style={[styles.settingsCard, { marginTop: 12 }]}>
         <View style={styles.settingsRow}>
@@ -724,6 +785,85 @@ export default function GroupDetailsScreen() {
         </View>
       </View>
 
+      <View style={[styles.settingsCard, { marginTop: 12 }]}>
+        <Text style={styles.settingsTitle}>Default Split</Text>
+        <Text style={styles.settingsSubtitle}>
+          Preselect how new expenses are divided. You can still adjust an individual expense.
+        </Text>
+        <View style={styles.defaultSplitActions}>
+          {(['equal', 'percentage', 'shares'] as const).map((method) => {
+            const active = mockGroup.defaultSplit?.method === method;
+            return (
+              <TouchableOpacity
+                key={method}
+                style={[styles.defaultSplitButton, active && styles.defaultSplitButtonActive]}
+                disabled={!isAdmin || updateSettingsMutation.isPending || !mockGroup.members?.length}
+                onPress={() => {
+                  const count = mockGroup.members.length;
+                  let assigned = 0;
+                  const participants = mockGroup.members.map((member: any, index: number) => {
+                    if (method === 'equal') return { userId: member.id };
+                    if (method === 'shares') return { userId: member.id, value: 1 };
+                    const value = index === count - 1 ? Number((100 - assigned).toFixed(4)) : Number((100 / count).toFixed(4));
+                    assigned += value;
+                    return { userId: member.id, value };
+                  });
+                  updateSettingsMutation.mutate({ defaultSplit: { method, participants } });
+                }}
+              >
+                <Text style={[styles.defaultSplitButtonText, active && styles.defaultSplitButtonTextActive]}>
+                  {method === 'equal' ? 'Equal' : method === 'percentage' ? 'Equal %' : '1 share each'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+          {mockGroup.defaultSplit && isAdmin && (
+            <TouchableOpacity style={styles.defaultSplitClear} onPress={() => updateSettingsMutation.mutate({ defaultSplit: null })}>
+              <Text style={styles.defaultSplitClearText}>Clear</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {!isAdmin && <Text style={styles.permissionHint}>Only the owner or an admin can change this setting.</Text>}
+      </View>
+
+      {recurringExpenses.filter((item: any) => String(item.groupId?._id || item.groupId) === groupId).length > 0 && (
+        <View style={[styles.settingsCard, { marginTop: 12 }]}>
+          <Text style={styles.settingsTitle}>Recurring Expenses</Text>
+          <Text style={styles.settingsSubtitle}>Pause or cancel future automatic entries.</Text>
+          {recurringExpenses
+            .filter((item: any) => String(item.groupId?._id || item.groupId) === groupId)
+            .map((item: any) => (
+              <View key={item._id} style={styles.recurringRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.memberName}>{item.description}</Text>
+                  <Text style={styles.memberEmail}>
+                    {item.frequency} • next {new Date(item.nextRunAt).toLocaleDateString('en-IN')}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.roleButton}
+                  onPress={() => updateRecurringMutation.mutate({ id: item._id, isPaused: !item.isPaused })}
+                >
+                  <Text style={styles.roleButtonText}>{item.isPaused ? 'Resume' : 'Pause'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.removeMemberButton}
+                  onPress={() => Alert.alert(
+                    'Cancel future expenses?',
+                    'Past expenses will remain unchanged.',
+                    [
+                      { text: 'Keep', style: 'cancel' },
+                      { text: 'Cancel future', style: 'destructive', onPress: () => deleteRecurringMutation.mutate(item._id) },
+                    ],
+                  )}
+                >
+                  <Text style={styles.removeMemberButtonText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+        </View>
+      )}
+
       {/* Members Section */}
       <Text style={styles.sectionTitle}>Members ({mockGroup.members?.length || 0})</Text>
       <View style={styles.membersListContainer}>
@@ -738,10 +878,19 @@ export default function GroupDetailsScreen() {
               <Text style={styles.memberName}>{m.name || 'Pending Invitation'}</Text>
               <Text style={styles.memberEmail}>{m.email}</Text>
             </View>
-            {m.role === 'admin' && (
+            {(m.role === 'owner' || m.role === 'admin' || m.role === 'viewer') && (
               <View style={styles.adminBadge}>
-                <Text style={styles.adminBadgeText}>Admin</Text>
+                <Text style={styles.adminBadgeText}>{m.role === 'viewer' ? 'View only' : m.role === 'owner' ? 'Owner' : 'Admin'}</Text>
               </View>
+            )}
+            {isOwner && m.id !== currentUser?.id && (
+              <TouchableOpacity
+                style={styles.roleButton}
+                disabled={updateMemberRoleMutation.isPending}
+                onPress={() => handleChangeRole(m)}
+              >
+                <Text style={styles.roleButtonText}>Role</Text>
+              </TouchableOpacity>
             )}
             {isOwner && m.id !== currentUser?.id && (
               <TouchableOpacity
@@ -774,15 +923,19 @@ export default function GroupDetailsScreen() {
         <View style={styles.pendingCard}>
           <Text style={styles.pendingCardTitle}>Pending Invitations ({pendingInvitations.length})</Text>
           {pendingInvitations.map((inv) => (
-            <View key={inv.membershipId} style={styles.pendingRow}>
+            <View key={inv.invitationId} style={styles.pendingRow}>
               <View style={styles.memberAvatar}>
                 <Text style={styles.memberAvatarText}>
                   {(inv.user.name || inv.user.email).substring(0, 2).toUpperCase()}
                 </Text>
               </View>
               <View style={styles.memberInfo}>
-                <Text style={styles.memberName}>{inv.user.name}</Text>
+                <Text style={styles.memberName}>
+                  {inv.user.name}
+                  <Text style={styles.invitationType}> · {inv.type === 'email' ? 'Not registered' : 'Registered'}</Text>
+                </Text>
                 <Text style={styles.memberEmail}>{inv.user.email}</Text>
+                {inv.message ? <Text style={styles.invitationMessagePreview}>“{inv.message}”</Text> : null}
               </View>
               {isAdmin && (
                 <TouchableOpacity
@@ -798,7 +951,7 @@ export default function GroupDetailsScreen() {
                           text: 'Cancel Invite',
                           style: 'destructive',
                           onPress: () =>
-                            cancelInvitationMutation.mutate(inv.membershipId, {
+                            cancelInvitationMutation.mutate(inv.invitationId, {
                               onSuccess: () => refetchPending(),
                               onError: (err: any) =>
                                 Alert.alert('Error', err.response?.data?.error || 'Failed to cancel invite'),
@@ -841,7 +994,55 @@ export default function GroupDetailsScreen() {
             )}
           </TouchableOpacity>
         </View>
+        <TextInput
+          style={[styles.addMemberInput, styles.invitationMessageInput]}
+          placeholder="Add a personal message (optional)"
+          placeholderTextColor={THEME.textMuted}
+          multiline
+          maxLength={500}
+          value={invitationMessage}
+          onChangeText={setInvitationMessage}
+        />
+        <Text style={styles.invitationMessageCount}>{invitationMessage.length}/500</Text>
       </View>
+
+      {isAdmin && (
+        <View style={[styles.settingsCard, { marginTop: 12 }]}>
+          <View style={styles.settingsRow}>
+            <View style={{ flex: 1, marginRight: 14 }}>
+              <Text style={styles.settingsTitle}>{mockGroup.isClosed ? 'Group Closed' : 'Close Group'}</Text>
+              <Text style={styles.settingsSubtitle}>
+                {mockGroup.isClosed
+                  ? 'This ledger is read-only. Reopen it to add expenses or settlements.'
+                  : 'Freeze this completed group without deleting its history.'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.closeGroupButton, mockGroup.isClosed && styles.reopenGroupButton]}
+              disabled={setGroupClosedMutation.isPending}
+              onPress={() => Alert.alert(
+                mockGroup.isClosed ? 'Reopen group?' : 'Close group?',
+                mockGroup.isClosed
+                  ? 'Members will be able to add and change financial records again.'
+                  : 'Expenses, settlements and templates will become read-only until reopened.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: mockGroup.isClosed ? 'Reopen' : 'Close group',
+                    onPress: () => setGroupClosedMutation.mutate(!mockGroup.isClosed, {
+                      onError: (error: any) => Alert.alert('Unable to update group', error.response?.data?.error || error.message),
+                    }),
+                  },
+                ],
+              )}
+            >
+              {setGroupClosedMutation.isPending
+                ? <ActivityIndicator color="#FFFFFF" size="small" />
+                : <Text style={styles.closeGroupButtonText}>{mockGroup.isClosed ? 'Reopen' : 'Close'}</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Danger Zone */}
       <View style={styles.dangerZoneCard}>
@@ -874,7 +1075,7 @@ export default function GroupDetailsScreen() {
           <View style={styles.dangerRow}>
             <View style={styles.dangerTextContainer}>
               <Text style={styles.dangerRowTitle}>Delete Group</Text>
-              <Text style={styles.dangerRowSubtitle}>Permanently delete and archive this group.</Text>
+            <Text style={styles.dangerRowSubtitle}>Hide this group now and restore it later from Activity.</Text>
             </View>
             <TouchableOpacity
               style={[styles.dangerActionOutlineBtn, styles.dangerActionOutlineBtnRed]}
@@ -886,6 +1087,24 @@ export default function GroupDetailsScreen() {
               ) : (
                 <Text style={styles.dangerActionOutlineBtnTextDanger}>Delete</Text>
               )}
+            </TouchableOpacity>
+          </View>
+        )}
+        {isOwner && <View style={styles.dangerDivider} />}
+        {isOwner && (
+          <View style={styles.dangerRow}>
+            <View style={styles.dangerTextContainer}>
+              <Text style={styles.dangerRowTitle}>Delete Permanently</Text>
+              <Text style={styles.dangerRowSubtitle}>Erase the group, expenses, settlements, comments, invitations and activity forever.</Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.dangerActionOutlineBtn, styles.permanentDeleteButton]}
+              onPress={() => {
+                setPermanentDeleteConfirmation('');
+                setPermanentDeleteOpen(true);
+              }}
+            >
+              <Text style={styles.dangerActionOutlineBtnTextDanger}>Erase</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -913,6 +1132,7 @@ export default function GroupDetailsScreen() {
           })()}
         </Text>
         <Text style={styles.groupName}>{mockGroup.name}</Text>
+        {mockGroup.isClosed && <Text style={styles.closedHeaderBadge}>CLOSED • READ ONLY</Text>}
 
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
@@ -1050,9 +1270,67 @@ export default function GroupDetailsScreen() {
                 <Text style={[styles.memberName, { color: nb.balance >= 0 ? THEME.success : THEME.danger }]}>
                   {nb.balance >= 0 ? '+' : '-'}{formatDisplayMinor(Math.abs(nb.balance), mockGroup.baseCurrency)}
                 </Text>
+                {nb.balance < 0 && nb.userId !== currentUser?.id && mockGroup.myNetBalance > 0 && (
+                  <TouchableOpacity
+                    style={styles.remindButton}
+                    disabled={sendReminderMutation.isPending}
+                    onPress={() => Alert.alert(
+                      'Send payment reminder?',
+                      `Send ${nb.name} a reminder for this group balance?`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Send reminder',
+                          onPress: () => sendReminderMutation.mutate(
+                            { toUserId: nb.userId },
+                            {
+                              onSuccess: () => Alert.alert('Reminder sent', `${nb.name} has been notified.`),
+                              onError: (error: any) => Alert.alert('Could not send reminder', error.response?.data?.error || error.message),
+                            },
+                          ),
+                        },
+                      ],
+                    )}
+                  >
+                    <Text style={styles.remindButtonText}>Remind</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             ))}
           </View>
+
+          {settlementPlan?.suggestedTransfers?.length > 0 && (
+            <View style={styles.settlementPlanCard}>
+              <View style={styles.planHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.settingsTitle}>Recommended Settlement Plan</Text>
+                  <Text style={styles.settingsSubtitle}>{settlementPlan.transferCount} payment{settlementPlan.transferCount === 1 ? '' : 's'} will bring every balance to zero.</Text>
+                </View>
+                <View style={styles.zeroBadge}><Text style={styles.zeroBadgeText}>→ ₹0</Text></View>
+              </View>
+              {settlementPlan.suggestedTransfers.map((transfer: any, index: number) => (
+                <TouchableOpacity
+                  key={`${transfer.fromUserId}-${transfer.toUserId}-${index}`}
+                  style={styles.planTransfer}
+                  onPress={() => router.push({
+                    pathname: '/(settlement)/add',
+                    params: {
+                      groupId,
+                      from: transfer.fromUserId,
+                      fromName: transfer.fromName,
+                      to: transfer.toUserId,
+                      toName: transfer.toName,
+                      amount: String(transfer.amount),
+                      currency: transfer.currency,
+                    },
+                  })}
+                >
+                  <Text style={styles.planNames}>{transfer.fromName} → {transfer.toName}</Text>
+                  <Text style={styles.planAmount}>{formatDisplayMinor(transfer.amount, transfer.currency)}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
           {/* Simplified Debts */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20, marginBottom: 2 }}>
@@ -1180,7 +1458,7 @@ export default function GroupDetailsScreen() {
       )}
 
       {/* FAB — only on expenses tab */}
-      {activeTab === 'expenses' && (
+      {activeTab === 'expenses' && !mockGroup.isClosed && currentMember?.role !== 'viewer' && (
         <TouchableOpacity
           style={styles.fab}
           onPress={() => router.push({ pathname: '/(expense)/add', params: { groupId } })}
@@ -1188,6 +1466,65 @@ export default function GroupDetailsScreen() {
           <Text style={styles.fabText}>+</Text>
         </TouchableOpacity>
       )}
+
+      <Modal
+        visible={permanentDeleteOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !permanentDeleteGroupMutation.isPending && setPermanentDeleteOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.permanentDeleteModal}>
+            <Text style={styles.permanentDeleteTitle}>Permanently delete group?</Text>
+            <Text style={styles.permanentDeleteWarning}>
+              This cannot be undone. All expenses, settlements, comments, invitations, members and activity for this group will be removed from the database.
+            </Text>
+            <Text style={styles.confirmationLabel}>
+              Type <Text style={styles.confirmationName}>{mockGroup.name}</Text> to confirm
+            </Text>
+            <TextInput
+              style={styles.confirmationInput}
+              value={permanentDeleteConfirmation}
+              onChangeText={setPermanentDeleteConfirmation}
+              placeholder={mockGroup.name}
+              placeholderTextColor={THEME.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!permanentDeleteGroupMutation.isPending}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelButton}
+                disabled={permanentDeleteGroupMutation.isPending}
+                onPress={() => setPermanentDeleteOpen(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modalDeleteButton,
+                  permanentDeleteConfirmation !== mockGroup.name && styles.modalDeleteButtonDisabled,
+                ]}
+                disabled={permanentDeleteConfirmation !== mockGroup.name || permanentDeleteGroupMutation.isPending}
+                onPress={() => permanentDeleteGroupMutation.mutate(permanentDeleteConfirmation, {
+                  onSuccess: () => {
+                    setPermanentDeleteOpen(false);
+                    router.replace('/(tabs)/dashboard');
+                    Alert.alert('Permanently deleted', 'The group and all related data have been erased.');
+                  },
+                  onError: (err: any) => {
+                    Alert.alert('Deletion failed', err.response?.data?.error || err.message || 'Unable to permanently delete this group.');
+                  },
+                })}
+              >
+                {permanentDeleteGroupMutation.isPending
+                  ? <ActivityIndicator color="#FFFFFF" size="small" />
+                  : <Text style={styles.modalDeleteText}>Delete forever</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1357,6 +1694,8 @@ const styles = StyleSheet.create({
   memberInfo: { flex: 1 },
   memberName: { color: THEME.text, fontSize: 14, fontWeight: 'bold' },
   memberEmail: { color: THEME.textMuted, fontSize: 12, marginTop: 1 },
+  invitationType: { color: THEME.accent, fontSize: 10, fontWeight: '700' },
+  invitationMessagePreview: { color: THEME.textMuted, fontSize: 11, marginTop: 4, fontStyle: 'italic' },
   adminBadge: {
     backgroundColor: 'rgba(99, 102, 241, 0.15)',
     borderColor: THEME.primary,
@@ -1374,7 +1713,38 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(239,68,68,0.45)',
   },
+  closedHeaderBadge: { alignSelf: 'flex-start', marginTop: 7, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden', backgroundColor: 'rgba(245,158,11,0.16)', color: THEME.warning, fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
   removeMemberButtonText: { color: THEME.danger, fontSize: 11, fontWeight: '700' },
+  roleButton: {
+    marginLeft: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(99,102,241,0.45)',
+  },
+  roleButtonText: { color: THEME.primary, fontSize: 11, fontWeight: '800' },
+  remindButton: { marginLeft: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: 'rgba(20,184,166,0.12)', borderWidth: 1, borderColor: 'rgba(20,184,166,0.4)' },
+  remindButtonText: { color: THEME.accent, fontSize: 10, fontWeight: '900' },
+  recurringRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 11, marginTop: 10, borderTopWidth: 1, borderTopColor: THEME.border },
+  settlementPlanCard: { marginTop: 18, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(20,184,166,0.4)', backgroundColor: 'rgba(20,184,166,0.07)' },
+  planHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  zeroBadge: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: 'rgba(34,197,94,0.14)' },
+  zeroBadgeText: { color: THEME.success, fontSize: 11, fontWeight: '900' },
+  planTransfer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: THEME.border },
+  planNames: { flex: 1, color: THEME.text, fontSize: 12, fontWeight: '700' },
+  planAmount: { color: THEME.accent, fontSize: 12, fontWeight: '900' },
+  defaultSplitActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 12 },
+  defaultSplitButton: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: THEME.border },
+  defaultSplitButtonActive: { borderColor: THEME.primary, backgroundColor: 'rgba(99,102,241,0.14)' },
+  defaultSplitButtonText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
+  defaultSplitButtonTextActive: { color: THEME.primary },
+  defaultSplitClear: { justifyContent: 'center', paddingHorizontal: 8 },
+  defaultSplitClearText: { color: THEME.danger, fontSize: 11, fontWeight: '700' },
+  permissionHint: { color: THEME.warning, fontSize: 10, marginTop: 8 },
+  closeGroupButton: { minWidth: 78, alignItems: 'center', paddingHorizontal: 13, paddingVertical: 9, borderRadius: 8, backgroundColor: THEME.warning },
+  reopenGroupButton: { backgroundColor: THEME.primary },
+  closeGroupButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
 
   addMemberCard: {
     backgroundColor: THEME.card,
@@ -1397,6 +1767,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
   },
+  invitationMessageInput: { marginTop: 10, minHeight: 70, textAlignVertical: 'top' },
+  invitationMessageCount: { color: THEME.textMuted, fontSize: 10, textAlign: 'right', marginTop: 4 },
   addMemberBtn: {
     backgroundColor: THEME.accent,
     borderRadius: 6,
@@ -1497,6 +1869,10 @@ const styles = StyleSheet.create({
   dangerActionOutlineBtnRed: {
     borderColor: 'rgba(239, 68, 68, 0.45)',
   },
+  permanentDeleteButton: {
+    borderColor: THEME.danger,
+    backgroundColor: 'rgba(239,68,68,0.08)',
+  },
   dangerActionOutlineBtnTextWarning: {
     color: THEME.warning,
     fontWeight: 'bold',
@@ -1512,6 +1888,39 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.border,
     marginVertical: 12,
   },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+  },
+  permanentDeleteModal: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.45)',
+    backgroundColor: THEME.card,
+    padding: 20,
+  },
+  permanentDeleteTitle: { color: THEME.text, fontSize: 20, fontWeight: '900' },
+  permanentDeleteWarning: { color: THEME.textMuted, fontSize: 13, lineHeight: 19, marginTop: 8 },
+  confirmationLabel: { color: THEME.text, fontSize: 13, marginTop: 18, marginBottom: 8 },
+  confirmationName: { color: THEME.danger, fontWeight: '900' },
+  confirmationInput: {
+    minHeight: 46,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    backgroundColor: THEME.background,
+    color: THEME.text,
+    paddingHorizontal: 12,
+    fontSize: 14,
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
+  modalCancelButton: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 9, borderWidth: 1, borderColor: THEME.border },
+  modalCancelText: { color: THEME.textMuted, fontSize: 13, fontWeight: '800' },
+  modalDeleteButton: { minWidth: 128, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: 9, backgroundColor: THEME.danger },
+  modalDeleteButtonDisabled: { opacity: 0.4 },
+  modalDeleteText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   analyticsCard: {
     backgroundColor: THEME.card,
     borderRadius: 10,

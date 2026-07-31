@@ -9,13 +9,16 @@ import {
   Alert,
   ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '../../services/api';
 import { THEME } from '../../ui/theme';
 
 export default function RegisterScreen() {
+  const params = useLocalSearchParams<{ email?: string }>();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() =>
+    typeof params.email === 'string' ? params.email.trim().toLowerCase() : ''
+  );
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
@@ -35,9 +38,16 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      await api.post('/auth/register', { name, username: username.trim().toLowerCase(), email, password, phone });
+      const normalizedEmail = email.trim().toLowerCase();
+      await api.post('/auth/register', {
+        name: name.trim(),
+        username: username.trim().toLowerCase(),
+        email: normalizedEmail,
+        password,
+        phone: phone.trim() || undefined,
+      });
       Alert.alert('Registration Successful', 'Verification code sent to your email.');
-      router.push({ pathname: '/(auth)/verify-email', params: { email } });
+      router.push({ pathname: '/(auth)/verify-email', params: { email: normalizedEmail } });
     } catch (error: any) {
       const errorMsg = error.response?.data?.error || error.message || 'Registration failed';
       Alert.alert('Error', errorMsg);

@@ -628,6 +628,13 @@ export default function ProfileScreen() {
             <Text style={styles.editLink}>{changingPassword ? 'Cancel' : 'Change Password'}</Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/security-center')}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.securityCenterTitle}>Devices & Sessions</Text>
+            <Text style={styles.securityCenterSubtitle}>Review active devices and revoke access.</Text>
+          </View>
+          <Text style={styles.securityCenterArrow}>›</Text>
+        </TouchableOpacity>
 
         {changingPassword && (
           <View style={styles.passwordCard}>
@@ -850,6 +857,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   logoutText: { color: THEME.danger, fontSize: 16, fontWeight: 'bold' },
+  securityCenterButton: { flexDirection: 'row', alignItems: 'center', padding: 13, borderRadius: 10, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card, marginBottom: 12 },
+  securityCenterTitle: { color: THEME.text, fontSize: 13, fontWeight: '800' },
+  securityCenterSubtitle: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
+  securityCenterArrow: { color: THEME.primary, fontSize: 24 },
   updateCard: {
     flexDirection: 'row',
     alignItems: 'center',
