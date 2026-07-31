@@ -100,6 +100,7 @@ function useMarkSingleNotificationRead() {
 
 export default function ActivityScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: notifications = [], isLoading, isRefetching, refetch } = useNotifications();
   const { data: groupInvitations = [], refetch: refetchInvitations } = useGroupInvitations();
   const markAllRead = useMarkNotificationsRead();
@@ -108,6 +109,18 @@ export default function ActivityScreen() {
   const restoreExpense = useRestoreExpense();
   const restoreGroup = useRestoreGroup();
   const restoreSettlement = useRestoreSettlement();
+  const permanentDeleteGroup = useMutation({
+    mutationFn: async ({ groupId, confirmation }: { groupId: string; confirmation: string }) => {
+      const { data } = await api.delete(`/groups/${groupId}/permanent`, { data: { confirmation } });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['settlements'] });
+    },
+  });
   const [actionFilter, setActionFilter] = useState<ActionFilter>('all');
   const [groupFilter, setGroupFilter] = useState('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -162,6 +175,7 @@ export default function ActivityScreen() {
     const time = new Date(activity.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const isDeleted = type.endsWith('_deleted') && !activity.isRestored;
     const restorePending = restoreExpense.isPending || restoreGroup.isPending || restoreSettlement.isPending;
+    const canPermanentlyDelete = type === 'group_deleted' && !activity.isRestored && activity.canRestore;
 
     const handleTap = () => {
       if (!item.isRead) markOne.mutate(item._id);
@@ -256,6 +270,39 @@ export default function ActivityScreen() {
                 </TouchableOpacity>
               ) : (
                 <Text style={styles.unavailableText}>Only the owner can restore this item</Text>
+              )}
+              {canPermanentlyDelete && (
+                <TouchableOpacity
+                  style={styles.deleteForeverButton}
+                  disabled={permanentDeleteGroup.isPending}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    const groupName = activity.groupName;
+                    if (!groupName || !activity.entityId) {
+                      Alert.alert('Unable to delete', 'Group information is unavailable. Refresh Activity and try again.');
+                      return;
+                    }
+                    Alert.alert(
+                      'Delete group forever?',
+                      `This permanently removes “${groupName}” and all its expenses, settlements, members, invitations and activity. This cannot be undone.`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Delete forever',
+                          style: 'destructive',
+                          onPress: () => permanentDeleteGroup.mutate(
+                            { groupId: activity.entityId, confirmation: groupName },
+                            { onError: (error: any) => Alert.alert('Deletion failed', error.response?.data?.error || 'Unable to permanently delete this group.') },
+                          ),
+                        },
+                      ],
+                    );
+                  }}
+                >
+                  {permanentDeleteGroup.isPending
+                    ? <ActivityIndicator color="#EF4444" size="small" />
+                    : <Text style={styles.deleteForeverText}>Delete forever</Text>}
+                </TouchableOpacity>
               )}
             </View>
           )}
@@ -384,6 +431,8 @@ const styles = StyleSheet.create({
   restoreText: { color: THEME.primary, fontSize: 12, fontWeight: '800' },
   restoredBadge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, backgroundColor: 'rgba(34,197,94,0.12)' },
   restoredText: { color: '#22C55E', fontSize: 11, fontWeight: '800' },
+  deleteForeverButton: { minHeight: 34, justifyContent: 'center', marginTop: 8, paddingHorizontal: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(239,68,68,0.4)', backgroundColor: 'rgba(239,68,68,0.1)' },
+  deleteForeverText: { color: '#EF4444', fontSize: 12, fontWeight: '800' },
   unavailableText: { color: THEME.textMuted, fontSize: 10, fontStyle: 'italic' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loading: { color: THEME.textMuted, marginTop: 10 },

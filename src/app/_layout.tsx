@@ -97,7 +97,6 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)/register" options={{ title: 'Register', headerShown: false }} />
           <Stack.Screen name="(auth)/verify-email" options={{ title: 'Verify Email', headerShown: false }} />
           <Stack.Screen name="(auth)/forgot-password" options={{ title: 'Forgot Password', headerShown: false }} />
-          <Stack.Screen name="(auth)/reset-password" options={{ title: 'Reset Password', headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{ title: 'My Profile', presentation: 'modal' }} />
           <Stack.Screen name="(group)/[id]" options={{ title: 'Group Details' }} />
@@ -107,6 +106,8 @@ export default function RootLayout() {
           <Stack.Screen name="(settlement)/add" options={{ title: 'Record Settlement', presentation: 'modal' }} />
           <Stack.Screen name="(settlement)/history" options={{ title: 'Settlement History' }} />
           <Stack.Screen name="bill-splitter" options={{ title: 'Quick Split' }} />
+          <Stack.Screen name="search" options={{ headerShown: false }} />
+          <Stack.Screen name="security-center" options={{ headerShown: false }} />
           <Stack.Screen name="(friend)/chat" options={{ title: 'Chat' }} />
         </Stack>
       </AppWrapper>

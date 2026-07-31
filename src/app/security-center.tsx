@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import { THEME } from '../ui/theme';
 
 const readableDevice = (value: string) => {
-  if (/android/i.test(value)) return 'Android device';
+  if (/android|okhttp/i.test(value)) return 'Android device';
   if (/iphone|ios/i.test(value)) return 'iPhone or iPad';
   if (/windows/i.test(value)) return 'Windows device';
   if (/macintosh|mac os/i.test(value)) return 'Mac device';
