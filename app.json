@@ -16,7 +16,7 @@
   },
   "android": {
     "package": "com.nitinpatel.splitgrid",
-    "versionCode": 7,
+    "versionCode": 8,
     "icon": "./assets/splitgrid-icon.png"
   },
   "plugins": [
