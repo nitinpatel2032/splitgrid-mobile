@@ -10,6 +10,8 @@ export interface FriendListItem {
   avatarUrl?: string;
   sharedGroupCount: number;
   unreadCount: number;
+  /** Positive: friend owes current user. Negative: current user owes friend. */
+  balancesByCurrency?: Record<string, number>;
 }
 
 export interface FriendSharedGroup {
@@ -27,8 +29,10 @@ export interface FriendProfile {
     id: string;
     name: string;
     email: string;
+    username?: string;
     avatarUrl?: string;
     phone?: string;
+    upiId?: string;
     isFriend: boolean;
   };
   sharedGroupCount: number;

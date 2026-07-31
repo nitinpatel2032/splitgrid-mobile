@@ -1,5 +1,5 @@
-import React from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { PageHeader } from '../../ui/PageHeader';
@@ -14,6 +14,8 @@ type Analytics = {
   spendingByCurrency?: CurrencyAmounts;
   categoryBreakdown: CategorySpending[];
   monthlyTrend: MonthlySpending[];
+  personalExpenseCount?: number;
+  largestPersonalExpense?: number;
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -22,11 +24,17 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function AnalyticsScreen() {
+  const [periodMonths, setPeriodMonths] = useState(6);
+  const [groupId, setGroupId] = useState('all');
   const { targetCurrency, convertMinor, formatDisplayMinor } = useCurrencyConversion();
+  const { data: groups = [] } = useQuery<any[]>({
+    queryKey: ['groups'],
+    queryFn: async () => (await api.get('/groups')).data.data,
+  });
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<Analytics>({
-    queryKey: ['user-analytics'],
+    queryKey: ['user-analytics', periodMonths, groupId],
     queryFn: async () => {
-      const response = await api.get('/users/me/analytics');
+      const response = await api.get('/users/me/analytics', { params: { months: periodMonths, groupId: groupId === 'all' ? undefined : groupId } });
       return response.data.data;
     },
   });
@@ -72,6 +80,14 @@ export default function AnalyticsScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={THEME.accent} />}
       >
+      <Text style={styles.filterLabel}>Period</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {[1, 3, 6, 12].map((value) => <TouchableOpacity key={value} style={[styles.chip, periodMonths === value && styles.chipActive]} onPress={() => setPeriodMonths(value)}><Text style={[styles.chipText, periodMonths === value && styles.chipTextActive]}>{value === 1 ? 'This month' : `${value} months`}</Text></TouchableOpacity>)}
+      </ScrollView>
+      <Text style={styles.filterLabel}>Group</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {[{ _id: 'all', name: 'All groups' }, ...groups].map((group: any) => <TouchableOpacity key={group._id} style={[styles.chip, groupId === group._id && styles.chipActive]} onPress={() => setGroupId(group._id)}><Text style={[styles.chipText, groupId === group._id && styles.chipTextActive]}>{group.name}</Text></TouchableOpacity>)}
+      </ScrollView>
 
       {isError ? (
         <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Could not load spending</Text><Text style={styles.emptyText}>Pull down to try again.</Text></View>
@@ -86,6 +102,11 @@ export default function AnalyticsScreen() {
               <View style={styles.metric}><Text style={styles.metricLabel}>Monthly average</Text><Text style={styles.metricValue}>{money(monthlyAverage)}</Text></View>
               <View style={styles.divider} />
               <View style={styles.metric}><Text style={styles.metricLabel}>Highest month</Text><Text style={styles.metricValue}>{highestMonth?.month ?? '—'}</Text></View>
+            </View>
+            <View style={[styles.metricsRow, { marginTop: 16 }]}>
+              <View style={styles.metric}><Text style={styles.metricLabel}>Expenses joined</Text><Text style={styles.metricValue}>{data?.personalExpenseCount || 0}</Text></View>
+              <View style={styles.divider} />
+              <View style={styles.metric}><Text style={styles.metricLabel}>Largest share</Text><Text style={styles.metricValue}>{money(data?.largestPersonalExpense || 0)}</Text></View>
             </View>
           </View>
 
@@ -126,6 +147,12 @@ export default function AnalyticsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 36 },
+  filterLabel: { color: THEME.textMuted, fontSize: 10, fontWeight: '800', textTransform: 'uppercase', marginBottom: 7 },
+  filters: { gap: 7, paddingBottom: 13 },
+  chip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
+  chipActive: { borderColor: THEME.primary, backgroundColor: THEME.primary },
+  chipText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
+  chipTextActive: { color: '#FFFFFF' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.background },
   eyebrow: { color: THEME.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
   title: { color: THEME.text, fontSize: 30, fontWeight: '800', marginTop: 5 },

@@ -688,14 +688,6 @@ export default function GroupDetailsScreen() {
         <View style={styles.settingsRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Simplify Debts</Text>
-            <Text style={styles.settingsSubtitle}>
-              Minimize transactions needed to settle.
-            </Text>
-            {!isAdmin && (
-              <Text style={{ color: THEME.warning, fontSize: 10, marginTop: 4 }}>
-                * Only group admins can toggle this setting.
-              </Text>
-            )}
           </View>
           <Switch
             value={resolvedSimplifyDebts}
@@ -708,12 +700,11 @@ export default function GroupDetailsScreen() {
       </View>
 
       {/* Export Group Ledger */}
-      <View style={[styles.settingsCard, { marginTop: 12 }]}>
+      <View style={[styles.settingsCard, { marginTop: 8 }]}>
         <TouchableOpacity style={styles.exportRow} onPress={handleExportCSV}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Export Group Ledger</Text>
             <Text style={styles.settingsSubtitle}>
-              Download expense history as a CSV spreadsheet.
             </Text>
           </View>
           <Text style={{ fontSize: 20, color: THEME.accent, marginLeft: 12 }}>📥</Text>
@@ -721,23 +712,21 @@ export default function GroupDetailsScreen() {
       </View>
 
       {/* Export PDF Balance Sheet */}
-      <View style={[styles.settingsCard, { marginTop: 12 }]}>
+      <View style={[styles.settingsCard, { marginTop: 8 }]}>
         <TouchableOpacity style={styles.exportRow} onPress={handleExportPDF}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Export PDF Balance Sheet</Text>
             <Text style={styles.settingsSubtitle}>
-              Download beautiful PDF spending report.
             </Text>
           </View>
           <Text style={{ fontSize: 20, color: THEME.accent, marginLeft: 12 }}>📄</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.settingsCard, { marginTop: 12 }]}>
+      <View style={[styles.settingsCard, { marginTop: 8 }]}>
         <TouchableOpacity style={styles.exportRow} onPress={() => router.push({ pathname: '/(group)/report', params: { groupId, groupName: mockGroup.name } })}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Monthly Reports</Text>
-            <Text style={styles.settingsSubtitle}>Categories, trends, member contributions and budget comparison.</Text>
           </View>
           <Text style={{ color: THEME.primary, fontSize: 20 }}>›</Text>
         </TouchableOpacity>
@@ -878,20 +867,15 @@ export default function GroupDetailsScreen() {
               <Text style={styles.memberName}>{m.name || 'Pending Invitation'}</Text>
               <Text style={styles.memberEmail}>{m.email}</Text>
             </View>
-            {(m.role === 'owner' || m.role === 'admin' || m.role === 'viewer') && (
-              <View style={styles.adminBadge}>
-                <Text style={styles.adminBadgeText}>{m.role === 'viewer' ? 'View only' : m.role === 'owner' ? 'Owner' : 'Admin'}</Text>
-              </View>
-            )}
-            {isOwner && m.id !== currentUser?.id && (
-              <TouchableOpacity
-                style={styles.roleButton}
-                disabled={updateMemberRoleMutation.isPending}
-                onPress={() => handleChangeRole(m)}
-              >
-                <Text style={styles.roleButtonText}>Role</Text>
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              style={styles.adminBadge}
+              disabled={!isOwner || m.id === currentUser?.id || m.role === 'owner' || updateMemberRoleMutation.isPending}
+              onPress={() => handleChangeRole(m)}
+            >
+              <Text style={styles.adminBadgeText}>
+                {m.role === 'viewer' ? 'View only' : m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Member'}{isOwner && m.id !== currentUser?.id && m.role !== 'owner' ? ' ›' : ''}
+              </Text>
+            </TouchableOpacity>
             {isOwner && m.id !== currentUser?.id && (
               <TouchableOpacity
                 style={styles.removeMemberButton}
@@ -1657,11 +1641,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: THEME.border,
-    padding: 16,
-    marginBottom: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    marginBottom: 0,
   },
   settingsRow: { flexDirection: 'row', alignItems: 'center' },
-  settingsTitle: { color: THEME.text, fontSize: 16, fontWeight: 'bold', marginBottom: 4 },
+  settingsTitle: { color: THEME.text, fontSize: 14, fontWeight: '800' },
   settingsSubtitle: { color: THEME.textMuted, fontSize: 13, lineHeight: 18 },
   adminOnlyHint: { color: THEME.textMuted, fontSize: 12, marginTop: 8, fontStyle: 'italic' },
 

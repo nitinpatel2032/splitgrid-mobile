@@ -248,9 +248,11 @@ export default function DashboardScreen() {
       </ScrollView>
 
       {/* Floating Add Expense trigger button */}
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/(expense)/add')}>
-        <Text style={styles.fabText}>+</Text>
-      </TouchableOpacity>
+      {mockGroups.some((group: any) => !group.isClosed) && (
+        <TouchableOpacity style={styles.fab} onPress={() => router.push('/(expense)/add')}>
+          <Text style={styles.fabText}>+</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

@@ -22,6 +22,7 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { PageHeader } from '../../ui/PageHeader';
 import { THEME, UI } from '../../ui/theme';
+import { currencySymbol } from '../../utils/currency';
 
 export default function FriendsScreen() {
   const [friendIdentifier, setFriendIdentifier] = useState('');
@@ -88,6 +89,10 @@ export default function FriendsScreen() {
       pathname: '/(friend)/chat',
       params: { id: item.id || item._id, name: item.name, email: item.email },
     });
+    const balanceEntries = Object.entries(item.balancesByCurrency || {}) as Array<[string, number]>;
+    const balanceText = balanceEntries.length
+      ? balanceEntries.map(([currency, amount]) => `${amount > 0 ? 'Owes you' : amount < 0 ? 'You owe' : 'Settled'} ${currencySymbol(currency)}${(Math.abs(amount) / 100).toFixed(2)}`).join(' · ')
+      : 'Settled up';
 
     return (
       <TouchableOpacity
@@ -111,7 +116,7 @@ export default function FriendsScreen() {
           </View>
           <View style={styles.friendInfo}>
             <Text style={styles.friendName} numberOfLines={1}>{item.name}</Text>
-            <Text style={styles.friendEmail}>{item.email}</Text>
+            <Text style={[styles.friendEmail, { color: balanceEntries.some(([, amount]) => amount !== 0) ? THEME.accent : THEME.textMuted }]} numberOfLines={1}>{balanceText}</Text>
             <Text style={styles.sharedCount}>
               {item.sharedGroupCount || 0} shared {(item.sharedGroupCount || 0) === 1 ? 'group' : 'groups'}
             </Text>
@@ -258,7 +263,7 @@ export default function FriendsScreen() {
         <Text style={{ color: THEME.textMuted, marginRight: 8 }}>🔍</Text>
         <TextInput
           style={styles.friendSearchInput}
-          placeholder="Search by name or email..."
+          placeholder="Search by name or username..."
           placeholderTextColor={THEME.textMuted}
           value={friendSearch}
           onChangeText={setFriendSearch}
@@ -277,7 +282,7 @@ export default function FriendsScreen() {
           data={(friendsList || []).filter((f: any) =>
             !friendSearch.trim() ||
             (f.name || '').toLowerCase().includes(friendSearch.toLowerCase()) ||
-            (f.email || '').toLowerCase().includes(friendSearch.toLowerCase())
+            (f.username || '').toLowerCase().includes(friendSearch.toLowerCase())
           )}
           keyExtractor={(item) => item.id}
           renderItem={renderFriendItem}

@@ -24,7 +24,7 @@ export default function GroupMonthlyReportScreen() {
         <TouchableOpacity onPress={() => router.back()}><Text style={styles.back}>‹</Text></TouchableOpacity>
         <View><Text style={styles.title}>Monthly Report</Text><Text style={styles.subtitle}>{params.groupName || 'Group'}</Text></View>
       </View>
-      <View style={styles.monthRow}>
+      <View style={styles.monthCard}>
         <TouchableOpacity onPress={() => shiftMonth(-1)}><Text style={styles.arrow}>‹</Text></TouchableOpacity>
         <Text style={styles.month}>{monthDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Text>
         <TouchableOpacity onPress={() => shiftMonth(1)}><Text style={styles.arrow}>›</Text></TouchableOpacity>
@@ -73,17 +73,17 @@ export default function GroupMonthlyReportScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 48, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: THEME.card },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 46, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: THEME.card, borderBottomWidth: 1, borderBottomColor: THEME.border },
   back: { color: THEME.text, fontSize: 36, lineHeight: 36 },
   title: { color: THEME.text, fontSize: 20, fontWeight: '900' },
   subtitle: { color: THEME.textMuted, fontSize: 11 },
-  monthRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: THEME.border },
+  monthCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 14, marginTop: 12, paddingHorizontal: 14, minHeight: 44, borderRadius: 11, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
   arrow: { color: THEME.primary, fontSize: 28 },
   month: { color: THEME.text, fontSize: 14, fontWeight: '800' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 14, paddingBottom: 32, gap: 10 },
+  content: { padding: 14, paddingTop: 10, paddingBottom: 32, gap: 10 },
   summaryGrid: { flexDirection: 'row', gap: 10 },
-  summary: { flex: 1, padding: 14, borderRadius: 11, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
+  summary: { flex: 1, padding: 13, borderRadius: 11, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
   summaryLabel: { color: THEME.textMuted, fontSize: 11 },
   summaryValue: { color: THEME.text, fontSize: 20, fontWeight: '900', marginTop: 5 },
   card: { padding: 14, borderRadius: 11, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },

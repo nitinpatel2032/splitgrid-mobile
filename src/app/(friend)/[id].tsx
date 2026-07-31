@@ -71,7 +71,9 @@ export default function FriendDetailScreen() {
         <View style={styles.identity}>
           <Text style={styles.friendName}>{friendName || 'Friend'}</Text>
           <Text style={styles.friendEmail}>{friendEmail}</Text>
+          {!!profile?.friend?.username && <Text style={styles.friendPhone}>@{profile.friend.username}</Text>}
           {!!profile?.friend?.phone && <Text style={styles.friendPhone}>{profile.friend.phone}</Text>}
+          {!!profile?.friend?.upiId && <Text style={styles.friendPhone}>UPI: {profile.friend.upiId}</Text>}
           {friendSource === 'group' && (
             <View style={styles.sourceBadge}>
               <Text style={styles.sourceBadgeText}>Shared Group Member</Text>
