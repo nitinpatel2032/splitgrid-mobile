@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 import { readOfflineCache, writeOfflineCache } from '../services/offlineCache';
 
@@ -20,7 +20,7 @@ export function useGroupDetails(groupId: string) {
     queryKey: ['group', groupId],
     queryFn: async () => {
       try {
-        const { data } = await api.get(`/groups/${groupId}`, { timeout: 15000 });
+        const { data } = await api.get(`/groups/${groupId}`, { timeout: 15000, params: { expenseLimit: 30 } });
         await writeOfflineCache(`group-${groupId}`, data.data);
         return data.data;
       } catch (error: any) {
@@ -33,7 +33,8 @@ export function useGroupDetails(groupId: string) {
     },
     enabled: !!groupId,
     retry: 1,
-    refetchOnMount: 'always',
+    staleTime: 30_000,
+    refetchOnMount: true,
     refetchOnReconnect: true,
   });
 }
@@ -235,12 +236,15 @@ export function useRestoreExpense() {
 
 // Hook to fetch notifications/activity feed
 export function useNotifications() {
-  return useQuery({
-    queryKey: ['notifications'],
-    queryFn: async () => {
-      const { data } = await api.get('/notifications');
-      return data.data;
+  return useInfiniteQuery({
+    queryKey: ['notifications', 'feed'],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.get('/notifications', { params: { limit: 20, cursor: pageParam } });
+      return data.data as { items: any[]; nextCursor: string | null };
     },
+    getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
+    staleTime: 30_000,
   });
 }
 
@@ -371,38 +375,6 @@ export function useUpdateGroupMemberRole(groupId: string) {
       queryClient.invalidateQueries({ queryKey: ['group', groupId] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
-  });
-}
-
-export interface ExpenseTemplatePayload {
-  name: string;
-  description: string;
-  category: string;
-  currency: string;
-  splitMethod: 'equal' | 'percentage' | 'shares';
-  payerId?: string;
-  participants: Array<{ userId: string; value?: number }>;
-}
-
-export function useCreateExpenseTemplate(groupId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: ExpenseTemplatePayload) => {
-      const { data } = await api.post(`/groups/${groupId}/templates`, payload);
-      return data.data;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['group', groupId] }),
-  });
-}
-
-export function useDeleteExpenseTemplate(groupId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (templateId: string) => {
-      const { data } = await api.delete(`/groups/${groupId}/templates/${templateId}`);
-      return data;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['group', groupId] }),
   });
 }
 

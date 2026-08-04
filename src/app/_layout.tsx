@@ -9,6 +9,8 @@ import { getQueuedExpenses, syncQueuedExpenses } from '../services/offlineExpens
 import { useAuthStore } from '../store/authStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { registerPushNotifications } from '../services/pushNotifications';
 
 // Initialize TanStack Query Client for API state caching
 const queryClient = new QueryClient({
@@ -16,6 +18,8 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      staleTime: 30_000,
+      gcTime: 15 * 60 * 1000,
     },
   },
 });
@@ -56,6 +60,20 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
       clearInterval(timer);
     };
   }, [sync]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as any;
+      if (data?.type === 'chat' && data.friendId) {
+        router.push({ pathname: '/(friend)/chat', params: { id: String(data.friendId), name: String(data.friendName || 'Friend') } });
+      } else if (data?.type === 'group_invitation') {
+        router.push('/(tabs)/dashboard');
+      }
+    });
+    return () => subscription.remove();
+  }, [isAuthenticated, router]);
 
   return (
     <View style={{ flex: 1 }}>

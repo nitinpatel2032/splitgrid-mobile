@@ -69,7 +69,6 @@ export default function FriendDetailScreen() {
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
         <View style={styles.identity}>
-          <Text style={styles.friendName}>{friendName || 'Friend'}</Text>
           <Text style={styles.friendEmail}>{friendEmail}</Text>
           {!!profile?.friend?.username && <Text style={styles.friendPhone}>@{profile.friend.username}</Text>}
           {!!profile?.friend?.phone && <Text style={styles.friendPhone}>{profile.friend.phone}</Text>}
@@ -131,8 +130,7 @@ export default function FriendDetailScreen() {
       </View>
 
       {/* Actions */}
-      {friendSource !== 'group' && (
-        <View style={styles.section}>
+      <View style={styles.section}>
           <TouchableOpacity
             style={styles.removeBtn}
             onPress={handleRemoveFriend}
@@ -144,8 +142,7 @@ export default function FriendDetailScreen() {
               <Text style={styles.removeBtnText}>Remove Friend</Text>
             )}
           </TouchableOpacity>
-        </View>
-      )}
+      </View>
     </ScrollView>
   );
 }

@@ -25,7 +25,7 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
-import { authenticatedImageSource } from '../../services/api';
+import { api, authenticatedImageSource } from '../../services/api';
 
 const REACTION_EMOJIS = [
   '👍', '👎', '❤️', '😍', '😂', '🤣',
@@ -59,6 +59,8 @@ export default function ExpenseDetailsScreen() {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [reactionCommentId, setReactionCommentId] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [recurringPending, setRecurringPending] = useState(false);
 
   // Check if current user logged this expense
   const isCreator = expenseData 
@@ -193,6 +195,39 @@ export default function ExpenseDetailsScreen() {
       },
     ]);
   };
+
+  const scheduleRecurring = (frequency: 'weekly' | 'fortnightly' | 'monthly' | 'yearly') => {
+    if (!expenseData?.groupId) return;
+    const nextRunAt = new Date();
+    if (frequency === 'weekly') nextRunAt.setDate(nextRunAt.getDate() + 7);
+    if (frequency === 'fortnightly') nextRunAt.setDate(nextRunAt.getDate() + 14);
+    if (frequency === 'monthly') nextRunAt.setMonth(nextRunAt.getMonth() + 1);
+    if (frequency === 'yearly') nextRunAt.setFullYear(nextRunAt.getFullYear() + 1);
+    setRecurringPending(true);
+    api.post('/expenses/recurring', {
+      groupId: expenseData.groupId,
+      description: expenseData.description,
+      totalAmount: expenseData.totalAmount,
+      currency: expenseData.currency,
+      category: expenseData.category,
+      payers: expenseData.payers.map((payer: any) => ({ userId: payer.userId?._id || payer.userId, amountPaid: payer.amountPaid })),
+      participants: expenseData.participants.map((participant: any) => ({ userId: participant.userId?._id || participant.userId, amountOwed: participant.amountOwed, splitDetail: participant.splitDetail })),
+      splitMethod: expenseData.splitMethod,
+      notes: expenseData.notes,
+      frequency,
+      nextRunAt: nextRunAt.toISOString(),
+    }).then(() => Alert.alert('Recurring expense scheduled', 'You can pause or remove it from Group Settings.'))
+      .catch((error) => Alert.alert('Could not schedule', error.response?.data?.error || error.message))
+      .finally(() => setRecurringPending(false));
+  };
+
+  const handleMakeRecurring = () => Alert.alert('Make recurring', 'Choose how often a new copy should be created.', [
+    { text: 'Weekly', onPress: () => scheduleRecurring('weekly') },
+    { text: 'Every 2 weeks', onPress: () => scheduleRecurring('fortnightly') },
+    { text: 'Monthly', onPress: () => scheduleRecurring('monthly') },
+    { text: 'Yearly', onPress: () => scheduleRecurring('yearly') },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
 
   const renderSplitItem = ({ item }: any) => {
     return (
@@ -351,6 +386,11 @@ export default function ExpenseDetailsScreen() {
             </TouchableOpacity>
           </View>
         )}
+        {isCreator && expenseData?.groupId && (
+          <TouchableOpacity style={styles.recurringButton} onPress={handleMakeRecurring} disabled={recurringPending}>
+            {recurringPending ? <ActivityIndicator color={THEME.accent} size="small" /> : <Text style={styles.recurringButtonText}>Make recurring</Text>}
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={styles.section}>
@@ -368,19 +408,12 @@ export default function ExpenseDetailsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Attached Receipt</Text>
           <View style={styles.detailsReceiptCard}>
-            <Image source={authenticatedImageSource(resolvedExpense.receiptUrl)} style={styles.detailsReceiptImage} resizeMode="contain" />
+            <View style={styles.receiptThumbnail}><Text style={styles.receiptThumbnailIcon}>🧾</Text><Text style={styles.receiptThumbnailText}>Tap below to load the full receipt</Text></View>
             <TouchableOpacity 
               style={styles.detailsReceiptBtn}
-              onPress={() => {
-                Alert.alert('Receipt Options', 'Options for this receipt image:', [
-                  { text: 'Close', style: 'cancel' },
-                  { text: 'View URL Link 🔗', onPress: () => {
-                    Alert.alert('Receipt Link', resolvedExpense.receiptUrl);
-                  }}
-                ]);
-              }}
+              onPress={() => setReceiptOpen(true)}
             >
-              <Text style={styles.detailsReceiptBtnText}>View Receipt Actions 🔍</Text>
+              <Text style={styles.detailsReceiptBtnText}>Open full receipt</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -419,6 +452,17 @@ export default function ExpenseDetailsScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {receiptOpen && resolvedExpense.receiptUrl ? (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setReceiptOpen(false)}>
+          <View style={styles.receiptModalOverlay}>
+            <View style={styles.receiptModalCard}>
+              <Image source={authenticatedImageSource(resolvedExpense.receiptUrl)} style={styles.receiptModalImage} resizeMode="contain" />
+              <TouchableOpacity style={styles.receiptCloseButton} onPress={() => setReceiptOpen(false)}><Text style={styles.receiptCloseText}>Close</Text></TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
 
       <Modal
         visible={!!reactionCommentId}
@@ -516,6 +560,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  recurringButton: { marginTop: 10, alignSelf: 'center', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: THEME.accent, backgroundColor: 'rgba(20, 184, 166, 0.1)' },
+  recurringButtonText: { color: THEME.accent, fontSize: 12, fontWeight: '800' },
   editExpenseBtn: {
     borderColor: THEME.primary,
     borderWidth: 1,
@@ -732,6 +778,14 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.background,
     marginBottom: 10,
   },
+  receiptThumbnail: { width: '100%', height: 100, marginBottom: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,184,166,0.1)' },
+  receiptThumbnailIcon: { fontSize: 30 },
+  receiptThumbnailText: { color: THEME.textMuted, fontSize: 11, marginTop: 6 },
+  receiptModalOverlay: { flex: 1, padding: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.86)' },
+  receiptModalCard: { width: '100%', maxWidth: 520, padding: 10, borderRadius: 14, backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border },
+  receiptModalImage: { width: '100%', height: 560, maxHeight: '85%', borderRadius: 9, backgroundColor: THEME.background },
+  receiptCloseButton: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 24, paddingVertical: 9, borderRadius: 8, backgroundColor: THEME.primary },
+  receiptCloseText: { color: '#FFFFFF', fontWeight: '800' },
   detailsReceiptBtn: {
     backgroundColor: 'rgba(20, 184, 166, 0.1)',
     borderColor: 'rgba(20, 184, 166, 0.4)',

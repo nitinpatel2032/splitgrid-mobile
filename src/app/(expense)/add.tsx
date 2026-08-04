@@ -18,30 +18,8 @@ import { useAuthStore } from '../../store/authStore';
 import * as ImagePicker from 'expo-image-picker';
 import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
-import { useCreateExpenseTemplate, useDeleteExpenseTemplate } from '../../hooks/useExpenses';
 import { enqueueExpense, makeClientRequestId } from '../../services/offlineExpenseQueue';
 import { readOfflineCache, writeOfflineCache } from '../../services/offlineCache';
-
-const nextRepeatDate = (from: Date, frequency: 'weekly' | 'fortnightly' | 'monthly' | 'yearly') => {
-  const next = new Date(from);
-  if (frequency === 'weekly') next.setDate(next.getDate() + 7);
-  if (frequency === 'fortnightly') next.setDate(next.getDate() + 14);
-  if (frequency === 'monthly') {
-    const day = next.getDate();
-    next.setDate(1);
-    next.setMonth(next.getMonth() + 1);
-    next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
-  }
-  if (frequency === 'yearly') {
-    const month = next.getMonth();
-    const day = next.getDate();
-    next.setDate(1);
-    next.setFullYear(next.getFullYear() + 1);
-    next.setMonth(month);
-    next.setDate(Math.min(day, new Date(next.getFullYear(), month + 1, 0).getDate()));
-  }
-  return next;
-};
 
 export default function AddExpenseScreen() {
   const params = useLocalSearchParams();
@@ -57,7 +35,6 @@ export default function AddExpenseScreen() {
   const [splitType, setSplitType] = useState<'EQUAL' | 'EXACT' | 'PERCENTAGE'>('EQUAL');
   const [loading, setLoading] = useState(false);
   const [date, setDate] = useState<Date>(new Date());
-  const [repeatFrequency, setRepeatFrequency] = useState<'none' | 'weekly' | 'fortnightly' | 'monthly' | 'yearly'>('none');
   const [clientRequestId] = useState(() => makeClientRequestId());
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -66,8 +43,6 @@ export default function AddExpenseScreen() {
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
-  const createTemplate = useCreateExpenseTemplate(selectedGroupId);
-  const deleteTemplate = useDeleteExpenseTemplate(selectedGroupId);
 
   const getDaysInMonth = (dateObj: Date) => {
     const year = dateObj.getFullYear();
@@ -172,46 +147,6 @@ export default function AddExpenseScreen() {
       else setSplitType('EQUAL');
     }
   }, [members, currentUserId, paramExpenseId, groupDetails?.defaultSplit]);
-
-  const applyTemplate = (template: any) => {
-    setDescription(template.description);
-    setCategory(template.category || 'other');
-    if (template.payerId) setPayerId(String(template.payerId));
-    setSelectedParticipantIds(template.participants.map((participant: any) => String(participant.userId)));
-    if (template.splitMethod === 'percentage') {
-      setSplitType('PERCENTAGE');
-      setPercentages(Object.fromEntries(template.participants.map((participant: any) => [String(participant.userId), String(participant.value || 0)])));
-    } else {
-      setSplitType('EQUAL');
-      setPercentages({});
-    }
-  };
-
-  const handleSaveTemplate = () => {
-    if (!description.trim() || selectedParticipantIds.length === 0) {
-      Alert.alert('Template needs details', 'Enter a description and select participants first.');
-      return;
-    }
-    if (splitType === 'EXACT') {
-      Alert.alert('Template not supported', 'Exact amounts change per expense. Use Equal or Percentage for a reusable template.');
-      return;
-    }
-    createTemplate.mutate({
-      name: description.trim(),
-      description: description.trim(),
-      category,
-      currency: selectedCurrency,
-      splitMethod: splitType === 'PERCENTAGE' ? 'percentage' : 'equal',
-      payerId,
-      participants: selectedParticipantIds.map((userId) => ({
-        userId,
-        ...(splitType === 'PERCENTAGE' ? { value: Number(percentages[userId] || 0) } : {}),
-      })),
-    }, {
-      onSuccess: () => Alert.alert('Template saved', 'You can reuse it from the top of this form.'),
-      onError: (error: any) => Alert.alert('Could not save template', error.response?.data?.error || error.message),
-    });
-  };
 
   // Re-sync default splitType based on User Profile Settings
   useEffect(() => {
@@ -472,15 +407,6 @@ export default function AddExpenseScreen() {
       } else {
         // POST create request
         await api.post('/expenses', payload);
-        if (repeatFrequency !== 'none') {
-          const nextRunAt = nextRepeatDate(new Date(Math.max(Date.now(), date.getTime())), repeatFrequency);
-          await api.post('/expenses/recurring', {
-            ...payload,
-            allowDuplicate: undefined,
-            frequency: repeatFrequency,
-            nextRunAt: nextRunAt.toISOString(),
-          });
-        }
         Alert.alert('Success', 'Expense logged successfully!');
       }
 
@@ -510,17 +436,13 @@ export default function AddExpenseScreen() {
         );
         return;
       }
-      if (!error.response && !paramExpenseId && pendingPayload && repeatFrequency === 'none') {
+      if (!error.response && !paramExpenseId && pendingPayload) {
         await enqueueExpense(pendingPayload);
         Alert.alert(
           'Saved offline',
           'This expense is queued securely on this device and will sync automatically when the connection returns.',
         );
         router.back();
-        return;
-      }
-      if (!error.response && repeatFrequency !== 'none') {
-        Alert.alert('Connection required', 'Recurring expenses need an internet connection when first scheduled.');
         return;
       }
       const errorMsg = error.response?.data?.error || error.message || 'Failed to save expense';
@@ -574,32 +496,6 @@ export default function AddExpenseScreen() {
               </ScrollView>
             )}
           </>
-        )}
-
-        {!paramExpenseId && groupDetails?.expenseTemplates?.length > 0 && (
-          <View style={styles.templateSection}>
-            <Text style={styles.label}>Quick Templates</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.templateList}>
-              {groupDetails.expenseTemplates.map((template: any) => (
-                <TouchableOpacity
-                  key={template._id}
-                  style={styles.templateChip}
-                  onPress={() => applyTemplate(template)}
-                  onLongPress={() => Alert.alert(
-                    'Delete template?',
-                    template.name,
-                    [
-                      { text: 'Cancel', style: 'cancel' },
-                      { text: 'Delete', style: 'destructive', onPress: () => deleteTemplate.mutate(template._id) },
-                    ],
-                  )}
-                >
-                  <Text style={styles.templateChipText}>{template.name}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <Text style={styles.templateHint}>Tap to apply • Hold to delete</Text>
-          </View>
         )}
 
         {groupDetails?.isClosed && (
@@ -692,29 +588,6 @@ export default function AddExpenseScreen() {
             )}
           </TouchableOpacity>
         </View>
-
-        {!paramExpenseId && (
-          <>
-            <Text style={styles.label}>Repeat</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.repeatRow}>
-              {([
-                ['none', 'Just once'],
-                ['weekly', 'Weekly'],
-                ['fortnightly', 'Every 2 weeks'],
-                ['monthly', 'Monthly'],
-                ['yearly', 'Yearly'],
-              ] as const).map(([value, label]) => (
-                <TouchableOpacity
-                  key={value}
-                  style={[styles.repeatChip, repeatFrequency === value && styles.repeatChipActive]}
-                  onPress={() => setRepeatFrequency(value)}
-                >
-                  <Text style={[styles.repeatChipText, repeatFrequency === value && styles.repeatChipTextActive]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </>
-        )}
 
         <Modal
           visible={showCalendar}
@@ -1007,17 +880,6 @@ export default function AddExpenseScreen() {
           </View>
         )}
 
-        {!paramExpenseId && (
-          <TouchableOpacity
-            style={styles.saveTemplateButton}
-            onPress={handleSaveTemplate}
-            disabled={createTemplate.isPending || groupDetails?.isClosed || groupDetails?.currentUserRole === 'viewer'}
-          >
-            {createTemplate.isPending
-              ? <ActivityIndicator color={THEME.primary} size="small" />
-              : <Text style={styles.saveTemplateText}>Save current setup as template</Text>}
-          </TouchableOpacity>
-        )}
         <TouchableOpacity
           style={styles.submitButton}
           onPress={() => handleSave()}
@@ -1326,21 +1188,9 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     marginBottom: 16,
   },
-  templateSection: { marginBottom: 14 },
-  templateList: { gap: 8, paddingRight: 8 },
-  templateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(99,102,241,0.4)', backgroundColor: 'rgba(99,102,241,0.1)' },
-  templateChipText: { color: THEME.primary, fontSize: 12, fontWeight: '800' },
-  templateHint: { color: THEME.textMuted, fontSize: 10, marginTop: 5 },
   readOnlyBanner: { padding: 12, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(245,158,11,0.45)', backgroundColor: 'rgba(245,158,11,0.1)', marginBottom: 14 },
   readOnlyTitle: { color: THEME.warning, fontSize: 13, fontWeight: '900' },
   readOnlyText: { color: THEME.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 },
-  saveTemplateButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'rgba(99,102,241,0.4)', marginBottom: 10 },
-  saveTemplateText: { color: THEME.primary, fontSize: 12, fontWeight: '800' },
-  repeatRow: { gap: 7, paddingBottom: 14 },
-  repeatChip: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: THEME.border },
-  repeatChipActive: { borderColor: THEME.primary, backgroundColor: 'rgba(99,102,241,0.13)' },
-  repeatChipText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
-  repeatChipTextActive: { color: THEME.primary },
   dateSelector: {
     flex: 1,
     flexDirection: 'row',

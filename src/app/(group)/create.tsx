@@ -14,8 +14,9 @@ import { api } from '../../services/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFriendsList } from '../../hooks/useFriends';
 import { THEME } from '../../ui/theme';
+import { SUPPORTED_CURRENCIES } from '../../utils/currency';
 
-const CATEGORIES = ['trip', 'home', 'couple', 'event', 'office', 'other'];
+const CATEGORIES = ['trip', 'home', 'couple', 'event', 'office', 'personal', 'family', 'friends', 'project', 'other'] as const;
 const CATEGORY_ICONS: Record<string, string> = {
   trip: '✈️',
   home: '🏠',
@@ -24,10 +25,11 @@ const CATEGORY_ICONS: Record<string, string> = {
   office: '💼',
   other: '📦',
 };
+Object.assign(CATEGORY_ICONS, { personal: '👤', family: '👪', friends: '🤝', project: '📋' });
 
 export default function CreateGroupScreen() {
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<'trip' | 'home' | 'couple' | 'event' | 'office' | 'other'>('trip');
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('trip');
   const [baseCurrency, setBaseCurrency] = useState('INR');
   const [simplifyDebts, setSimplifyDebts] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -133,7 +135,7 @@ export default function CreateGroupScreen() {
             <TouchableOpacity
               key={cat}
               style={[styles.pickerButton, category === cat && styles.pickerButtonActive]}
-              onPress={() => setCategory(cat as any)}
+              onPress={() => setCategory(cat)}
             >
               <Text style={styles.pickerIcon}>{CATEGORY_ICONS[cat]}</Text>
               <Text style={[styles.pickerText, category === cat && styles.pickerTextActive]}>
@@ -145,7 +147,7 @@ export default function CreateGroupScreen() {
 
         <Text style={styles.label}>Base Currency</Text>
         <View style={styles.pickerRow}>
-          {['INR', 'USD', 'EUR'].map((curr) => (
+          {SUPPORTED_CURRENCIES.map((curr) => (
             <TouchableOpacity
               key={curr}
               style={[styles.pickerButton, baseCurrency === curr && styles.pickerButtonActive]}

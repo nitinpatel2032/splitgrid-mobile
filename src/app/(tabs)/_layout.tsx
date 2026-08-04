@@ -31,18 +31,16 @@ function NotificationBadge({ count }: { count: number }) {
 
 export default function TabLayout() {
   // Fetch unread notifications count for badge
-  const { data: notifications } = useQuery({
-    queryKey: ['notifications'],
+  const { data: unreadData } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
     queryFn: async () => {
-      const { data } = await api.get('/notifications');
+      const { data } = await api.get('/notifications/unread-count');
       return data.data;
     },
     refetchInterval: 30000, // refresh every 30s
   });
 
-  const unreadCount = Array.isArray(notifications)
-    ? notifications.filter((n: any) => !n.isRead).length
-    : 0;
+  const unreadCount = unreadData?.count || 0;
 
   return (
     <Tabs

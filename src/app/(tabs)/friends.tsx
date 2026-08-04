@@ -18,6 +18,7 @@ import {
   usePendingFriends,
   useSendFriendRequest,
   useRespondFriendRequest,
+  useCancelFriendRequest,
 } from '../../hooks/useFriends';
 import { useAuthStore } from '../../store/authStore';
 import { PageHeader } from '../../ui/PageHeader';
@@ -27,6 +28,7 @@ import { currencySymbol } from '../../utils/currency';
 export default function FriendsScreen() {
   const [friendIdentifier, setFriendIdentifier] = useState('');
   const [friendSearch, setFriendSearch] = useState('');
+  const [requestTab, setRequestTab] = useState<'incoming' | 'sent'>('incoming');
   const router = useRouter();
 
   // Get active session user
@@ -40,11 +42,18 @@ export default function FriendsScreen() {
 
   const sendRequestMutation = useSendFriendRequest();
   const respondRequestMutation = useRespondFriendRequest();
+  const cancelRequestMutation = useCancelFriendRequest();
+  const incomingRequests = pendingRequests?.incoming || [];
+  const sentRequests = pendingRequests?.sent || [];
 
   useEffect(() => {
     refetchFriends();
     refetchPending();
   }, []);
+
+  useEffect(() => {
+    if (!incomingRequests.length && sentRequests.length) setRequestTab('sent');
+  }, [incomingRequests.length, sentRequests.length]);
 
   const handleAddFriend = (identifier = friendIdentifier.trim()) => {
     if (identifier.length < 3) {
@@ -221,19 +230,23 @@ export default function FriendsScreen() {
       )}
 
       {/* Pending Invitations Section */}
-      {pendingRequests && pendingRequests.length > 0 && (
+      {(incomingRequests.length > 0 || sentRequests.length > 0) && (
         <View style={styles.pendingSection}>
-          <Text style={styles.sectionTitle}>Pending Invites ({pendingRequests.length})</Text>
-          {pendingRequests.map((req: any) => (
+          <Text style={styles.sectionTitle}>Friend Requests</Text>
+          <View style={styles.requestTabs}>
+            <TouchableOpacity style={[styles.requestTab, requestTab === 'incoming' && styles.requestTabActive]} onPress={() => setRequestTab('incoming')}><Text style={[styles.requestTabText, requestTab === 'incoming' && styles.requestTabTextActive]}>Incoming ({incomingRequests.length})</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.requestTab, requestTab === 'sent' && styles.requestTabActive]} onPress={() => setRequestTab('sent')}><Text style={[styles.requestTabText, requestTab === 'sent' && styles.requestTabTextActive]}>Sent ({sentRequests.length})</Text></TouchableOpacity>
+          </View>
+          {(requestTab === 'incoming' ? incomingRequests : sentRequests).map((req: any) => (
             <View key={req.requestId} style={styles.pendingCard}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.pendingName}>{req.sender.name}</Text>
+                <Text style={styles.pendingName}>{(req.sender || req.recipient).name}</Text>
                 <Text style={styles.pendingEmail}>
-                  {req.sender.username ? `@${req.sender.username}` : req.sender.phoneHint || 'SplitGrid user'}
+                  {(req.sender || req.recipient).username ? `@${(req.sender || req.recipient).username}` : (req.sender || req.recipient).phoneHint || 'SplitGrid user'}
                 </Text>
               </View>
               <View style={styles.pendingActions}>
-                <TouchableOpacity
+                {requestTab === 'incoming' ? <><TouchableOpacity
                   style={[styles.actionBtn, styles.acceptBtn]}
                   onPress={() => handleRespondRequest(req.requestId, 'accept')}
                 >
@@ -244,7 +257,7 @@ export default function FriendsScreen() {
                   onPress={() => handleRespondRequest(req.requestId, 'reject')}
                 >
                   <Text style={styles.rejectBtnText}>Decline</Text>
-                </TouchableOpacity>
+                </TouchableOpacity></> : <TouchableOpacity style={[styles.actionBtn, styles.rejectBtn]} disabled={cancelRequestMutation.isPending} onPress={() => cancelRequestMutation.mutate(req.requestId, { onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to cancel request') })}><Text style={styles.rejectBtnText}>Cancel</Text></TouchableOpacity>}
               </View>
             </View>
           ))}
@@ -543,4 +556,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: 'bold',
   },
+  requestTabs: { flexDirection: 'row', gap: 7, marginBottom: 10 },
+  requestTab: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: THEME.border },
+  requestTabActive: { borderColor: THEME.accent, backgroundColor: 'rgba(20, 184, 166, 0.12)' },
+  requestTabText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
+  requestTabTextActive: { color: THEME.accent },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -46,11 +46,6 @@ export default function DashboardScreen() {
   const { data: groupInvitations, refetch: refetchInvitations } = useGroupInvitations();
   const respondInvitationMutation = useRespondGroupInvitation();
 
-  useEffect(() => {
-    refetchGroups();
-    refetchInvitations();
-  }, []);
-
   const handleRespondInvitation = (membershipId: string, action: 'accept' | 'reject') => {
     respondInvitationMutation.mutate(
       { membershipId, action },
@@ -89,6 +84,7 @@ export default function DashboardScreen() {
     const isPositive = item.myNetBalance >= 0;
 
     const GROUP_CATEGORY_ICONS: Record<string, string> = {
+      personal: '👤', family: '👪', friends: '🤝', project: '📋',
       trip: '✈️',
       home: '🏠',
       couple: '💑',

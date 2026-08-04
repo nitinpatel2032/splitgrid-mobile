@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useGroupInvitations,
   useMarkNotificationsRead,
@@ -101,7 +101,12 @@ function useMarkSingleNotificationRead() {
 export default function ActivityScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: notifications = [], isLoading, isRefetching, refetch } = useNotifications();
+  const { data, isLoading, isRefetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useNotifications();
+  const notifications = useMemo(() => data?.pages.flatMap((page) => page.items) || [], [data]);
+  const { data: unreadData } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: async () => (await api.get('/notifications/unread-count')).data.data as { count: number },
+  });
   const { data: groupInvitations = [], refetch: refetchInvitations } = useGroupInvitations();
   const markAllRead = useMarkNotificationsRead();
   const markOne = useMarkSingleNotificationRead();
@@ -126,12 +131,7 @@ export default function ActivityScreen() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [mineOnly, setMineOnly] = useState(false);
 
-  useEffect(() => {
-    refetch();
-    refetchInvitations();
-  }, []);
-
-  const unreadCount = notifications.filter((item: any) => !item.isRead).length;
+  const unreadCount = unreadData?.count || 0;
   const groups = useMemo(() => {
     const map = new Map<string, string>();
     notifications.forEach((item: any) => {
@@ -372,6 +372,13 @@ export default function ActivityScreen() {
           stickySectionHeadersEnabled={false}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={THEME.accent} />}
+          onEndReached={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }}
+          onEndReachedThreshold={0.45}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews
+          ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={THEME.accent} style={{ marginVertical: 18 }} /> : null}
           ListEmptyComponent={
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>◎</Text>

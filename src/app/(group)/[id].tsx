@@ -14,6 +14,7 @@ import {
   Modal,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useGroupDetails,
   useGroupBalances,
@@ -33,6 +34,7 @@ import {
   useUpdateRecurringExpense,
   useDeleteRecurringExpense,
   useSettlementPlan,
+  useDeleteExpense,
 } from '../../hooks/useExpenses';
 import { useAuthStore } from '../../store/authStore';
 import * as Print from 'expo-print';
@@ -40,10 +42,12 @@ import * as Sharing from 'expo-sharing';
 import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
 import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
+import { api } from '../../services/api';
 
 export default function GroupDetailsScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
   const { formatDisplayMinor } = useCurrencyConversion();
 
@@ -56,6 +60,7 @@ export default function GroupDetailsScreen() {
   const [budgetValue, setBudgetValue] = useState('');
   const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
   const [permanentDeleteConfirmation, setPermanentDeleteConfirmation] = useState('');
+  const [loadingMoreExpenses, setLoadingMoreExpenses] = useState(false);
 
   // Fetch group data and balances via TanStack query
   const {
@@ -117,6 +122,7 @@ export default function GroupDetailsScreen() {
   const updateRecurringMutation = useUpdateRecurringExpense();
   const deleteRecurringMutation = useDeleteRecurringExpense();
   const { data: settlementPlan } = useSettlementPlan(groupId);
+  const deleteExpenseMutation = useDeleteExpense(groupId);
 
   // Rich fallback mock data
   const mockGroup = group || {
@@ -162,6 +168,41 @@ export default function GroupDetailsScreen() {
   );
   const isAdmin = currentMember?.role === 'admin' || currentMember?.role === 'owner' || String(mockGroup.createdBy || '') === String(currentUser?.id || '');
   const isOwner = String(mockGroup.createdBy || '') === String(currentUser?.id || '');
+
+  const loadMoreExpenses = async () => {
+    if (!group?.expensesNextCursor || loadingMoreExpenses) return;
+    setLoadingMoreExpenses(true);
+    try {
+      const response = await api.get(`/groups/${groupId}/expenses`, { params: { limit: 30, cursor: group.expensesNextCursor } });
+      const page = response.data.data;
+      queryClient.setQueryData<any>(['group', groupId], (current: any) => {
+        if (!current) return current;
+        const known = new Set((current.expenses || []).map((expense: any) => String(expense.id)));
+        return { ...current, expenses: [...(current.expenses || []), ...page.items.filter((expense: any) => !known.has(String(expense.id)))], expensesNextCursor: page.nextCursor };
+      });
+    } catch (error: any) {
+      Alert.alert('Unable to load expenses', error.response?.data?.error || 'Please try again.');
+    } finally { setLoadingMoreExpenses(false); }
+  };
+
+  const handleExpenseLongPress = (expense: any) => {
+    const isCreator = String(expense.createdBy || '') === String(currentUser?.id || '');
+    if (!isCreator) {
+      Alert.alert('Expense actions', 'Only the person who added this expense can edit or delete it.', [
+        { text: 'View', onPress: () => router.push(`/(expense)/${expense.id}`) },
+        { text: 'Close', style: 'cancel' },
+      ]);
+      return;
+    }
+    Alert.alert(expense.description, 'Choose an action', [
+      { text: 'Edit', onPress: () => router.push({ pathname: '/(expense)/add', params: { expenseId: expense.id } }) },
+      { text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Delete expense?', 'Balances will be recalculated and the expense can be restored from Activity.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => deleteExpenseMutation.mutate(expense.id, { onError: (error: any) => Alert.alert('Error', error.response?.data?.error || 'Failed to delete expense') }) },
+      ]) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const handleAddMember = () => {
     if (!newMemberEmail.trim() || !newMemberEmail.includes('@')) {
@@ -662,6 +703,8 @@ export default function GroupDetailsScreen() {
       <TouchableOpacity
         style={styles.expenseItem}
         onPress={() => router.push(`/(expense)/${item.id}`)}
+        onLongPress={() => handleExpenseLongPress(item)}
+        delayLongPress={350}
       >
         <View style={styles.expenseLeft}>
           <View style={styles.categoryCircle}>
@@ -1103,6 +1146,7 @@ export default function GroupDetailsScreen() {
         <Text style={styles.groupCategory}>
           {(() => {
             const GROUP_CATEGORY_ICONS: Record<string, string> = {
+              personal: '👤', family: '👪', friends: '🤝', project: '📋',
               trip: '✈️',
               home: '🏠',
               couple: '💑',
@@ -1177,6 +1221,13 @@ export default function GroupDetailsScreen() {
             keyExtractor={(item) => item.id}
             renderItem={renderExpenseItem}
             contentContainerStyle={styles.listContent}
+            onEndReached={() => { if (!expenseSearch) void loadMoreExpenses(); }}
+            onEndReachedThreshold={0.45}
+            initialNumToRender={10}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            removeClippedSubviews
+            ListFooterComponent={loadingMoreExpenses ? <ActivityIndicator color={THEME.accent} style={{ marginVertical: 16 }} /> : group?.expensesNextCursor && !expenseSearch ? <TouchableOpacity onPress={() => void loadMoreExpenses()}><Text style={styles.loadMoreText}>Load more expenses</Text></TouchableOpacity> : null}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Text style={styles.emptyStateText}>
@@ -1698,6 +1749,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(239,68,68,0.45)',
   },
+  loadMoreText: { color: THEME.accent, fontSize: 12, fontWeight: '800', textAlign: 'center', paddingVertical: 14 },
   closedHeaderBadge: { alignSelf: 'flex-start', marginTop: 7, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden', backgroundColor: 'rgba(245,158,11,0.16)', color: THEME.warning, fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
   removeMemberButtonText: { color: THEME.danger, fontSize: 11, fontWeight: '700' },
   roleButton: {

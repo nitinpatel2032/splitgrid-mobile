@@ -1,4 +1,4 @@
-export const SUPPORTED_CURRENCIES = ['INR', 'USD', 'EUR'] as const;
+export const SUPPORTED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
 const SYMBOLS: Record<string, string> = {

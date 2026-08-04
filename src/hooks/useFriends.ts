@@ -39,6 +39,11 @@ export interface FriendProfile {
   sharedGroups: FriendSharedGroup[];
 }
 
+export interface PendingFriendRequests {
+  incoming: Array<{ requestId: string; sender: FriendSearchResult; createdAt: string }>;
+  sent: Array<{ requestId: string; recipient: FriendSearchResult; createdAt: string }>;
+}
+
 // Fetch accepted friends list
 export function useFriendsList() {
   return useQuery<FriendListItem[]>({
@@ -63,11 +68,23 @@ export function useFriendProfile(friendId?: string) {
 
 // Fetch pending friend requests
 export function usePendingFriends() {
-  return useQuery({
+  return useQuery<PendingFriendRequests>({
     queryKey: ['friends-pending'],
     queryFn: async () => {
       const { data } = await api.get('/friends/pending');
-      return data.data; // List of pending friend requests
+      if (Array.isArray(data.data)) return { incoming: data.data, sent: [] };
+      return data.data;
+    },
+  });
+}
+
+export function useCancelFriendRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (requestId: string) => (await api.delete(`/friends/request/${requestId}`)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friends-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['friend-search'] });
     },
   });
 }

@@ -31,12 +31,13 @@ export default function AnalyticsScreen() {
     queryKey: ['groups'],
     queryFn: async () => (await api.get('/groups')).data.data,
   });
-  const { data, isLoading, isError, refetch, isRefetching } = useQuery<Analytics>({
+  const { data, isLoading, isError, refetch, isRefetching, isFetching } = useQuery<Analytics>({
     queryKey: ['user-analytics', periodMonths, groupId],
     queryFn: async () => {
       const response = await api.get('/users/me/analytics', { params: { months: periodMonths, groupId: groupId === 'all' ? undefined : groupId } });
       return response.data.data;
     },
+    placeholderData: (previous) => previous,
   });
 
   if (isLoading) {
@@ -80,6 +81,7 @@ export default function AnalyticsScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={THEME.accent} />}
       >
+      {isFetching && !isLoading && <View style={styles.filterLoading}><ActivityIndicator color={THEME.accent} size="small"/><Text style={styles.filterLoadingText}>Updating insights…</Text></View>}
       <Text style={styles.filterLabel}>Period</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {[1, 3, 6, 12].map((value) => <TouchableOpacity key={value} style={[styles.chip, periodMonths === value && styles.chipActive]} onPress={() => setPeriodMonths(value)}><Text style={[styles.chipText, periodMonths === value && styles.chipTextActive]}>{value === 1 ? 'This month' : `${value} months`}</Text></TouchableOpacity>)}
@@ -148,6 +150,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 36 },
   filterLabel: { color: THEME.textMuted, fontSize: 10, fontWeight: '800', textTransform: 'uppercase', marginBottom: 7 },
+  filterLoading: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-end', minHeight: 22, marginBottom: 5 },
+  filterLoadingText: { color: THEME.textMuted, fontSize: 10, fontWeight: '700' },
   filters: { gap: 7, paddingBottom: 13 },
   chip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
   chipActive: { borderColor: THEME.primary, backgroundColor: THEME.primary },
