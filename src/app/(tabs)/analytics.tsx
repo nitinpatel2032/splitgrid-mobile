@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import { PageHeader } from '../../ui/PageHeader';
 import { THEME } from '../../ui/theme';
 import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
+import { EXPENSE_CATEGORY_LABELS } from '../../constants/expenseCategories';
 
 type CurrencyAmounts = Record<string, number>;
 type CategorySpending = { category: string; amount: number; percentage: number; amountsByCurrency?: CurrencyAmounts };
@@ -18,20 +19,16 @@ type Analytics = {
   largestPersonalExpense?: number;
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  dining: 'Food', travel: 'Travel', groceries: 'Groceries', rent: 'Rent',
-  entertainment: 'Entertainment', other: 'Other',
-};
-
 export default function AnalyticsScreen() {
   const [periodMonths, setPeriodMonths] = useState(6);
   const [groupId, setGroupId] = useState('all');
+  const [refreshing, setRefreshing] = useState(false);
   const { targetCurrency, convertMinor, formatDisplayMinor } = useCurrencyConversion();
   const { data: groups = [] } = useQuery<any[]>({
     queryKey: ['groups'],
     queryFn: async () => (await api.get('/groups')).data.data,
   });
-  const { data, isLoading, isError, refetch, isRefetching, isFetching } = useQuery<Analytics>({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery<Analytics>({
     queryKey: ['user-analytics', periodMonths, groupId],
     queryFn: async () => {
       const response = await api.get('/users/me/analytics', { params: { months: periodMonths, groupId: groupId === 'all' ? undefined : groupId } });
@@ -73,15 +70,23 @@ export default function AnalyticsScreen() {
     (highest, item) => (!highest || item.amount > highest.amount ? item : highest), undefined,
   );
   const maxMonthAmount = Math.max(...months.map((item) => item.amount), 1);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
       <PageHeader title="Your spending" subtitle="Personal insights across active groups" />
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={THEME.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={THEME.accent} />}
       >
-      {isFetching && !isLoading && <View style={styles.filterLoading}><ActivityIndicator color={THEME.accent} size="small"/><Text style={styles.filterLoadingText}>Updating insights…</Text></View>}
+      {isFetching && !isLoading && !refreshing && <View style={styles.filterLoading}><ActivityIndicator color={THEME.accent} size="small"/><Text style={styles.filterLoadingText}>Updating insights…</Text></View>}
       <Text style={styles.filterLabel}>Period</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {[1, 3, 6, 12].map((value) => <TouchableOpacity key={value} style={[styles.chip, periodMonths === value && styles.chipActive]} onPress={() => setPeriodMonths(value)}><Text style={[styles.chipText, periodMonths === value && styles.chipTextActive]}>{value === 1 ? 'This month' : `${value} months`}</Text></TouchableOpacity>)}
@@ -132,7 +137,7 @@ export default function AnalyticsScreen() {
             {categories.map((item) => (
               <View key={item.category} style={styles.categoryRow}>
                 <View style={styles.categoryHeader}>
-                  <Text style={styles.categoryName}>{CATEGORY_LABELS[item.category] ?? item.category}</Text>
+                  <Text style={styles.categoryName}>{EXPENSE_CATEGORY_LABELS[item.category] ?? item.category}</Text>
                   <Text style={styles.categoryAmount}>{money(item.amount)} · {item.percentage.toFixed(0)}%</Text>
                 </View>
                 <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.min(item.percentage, 100)}%` }]} /></View>

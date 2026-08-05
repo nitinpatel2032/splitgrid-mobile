@@ -40,14 +40,14 @@ export function useGroupDetails(groupId: string) {
 }
 
 // Hook to fetch Group Balances
-export function useGroupBalances(groupId: string) {
+export function useGroupBalances(groupId: string, enabled = true) {
   return useQuery({
     queryKey: ['group-balances', groupId],
     queryFn: async () => {
       const { data } = await api.get(`/groups/${groupId}/balances`);
       return data.data;
     },
-    enabled: !!groupId,
+    enabled: !!groupId && enabled,
   });
 }
 
@@ -181,10 +181,22 @@ export function useDeleteExpense(groupId: string) {
       const { data } = await api.delete(`/expenses/${expenseId}`);
       return data.data;
     },
-    onSuccess: () => {
+    onMutate: async (expenseId) => {
+      const key = ['group', groupId];
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<any>(key);
+      queryClient.setQueryData<any>(key, (current: any) => current ? {
+        ...current,
+        expenses: (current.expenses || []).filter((expense: any) => String(expense.id) !== String(expenseId)),
+      } : current);
+      return { previous, key };
+    },
+    onError: (_error, _expenseId, context) => {
+      if (context?.previous) queryClient.setQueryData(context.key, context.previous);
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['group', groupId] });
       queryClient.invalidateQueries({ queryKey: ['group-balances', groupId] });
-      queryClient.invalidateQueries({ queryKey: ['group-details', groupId] });
       queryClient.invalidateQueries({ queryKey: ['groups'] });
     },
   });
@@ -389,13 +401,14 @@ export function useSendPaymentReminder(groupId: string) {
   });
 }
 
-export function useRecurringExpenses() {
+export function useRecurringExpenses(enabled = true) {
   return useQuery({
     queryKey: ['recurring-expenses'],
     queryFn: async () => {
       const { data } = await api.get('/expenses/recurring/list');
       return data.data;
     },
+    enabled,
   });
 }
 
@@ -421,14 +434,14 @@ export function useDeleteRecurringExpense() {
   });
 }
 
-export function useSettlementPlan(groupId: string) {
+export function useSettlementPlan(groupId: string, enabled = true) {
   return useQuery({
     queryKey: ['settlement-plan', groupId],
     queryFn: async () => {
       const { data } = await api.get(`/groups/${groupId}/settlement-plan`);
       return data.data;
     },
-    enabled: !!groupId,
+    enabled: !!groupId && enabled,
   });
 }
 
@@ -497,7 +510,7 @@ export function useRemoveGroupMember(groupId: string) {
 }
 
 // Hook to fetch pending (sent) invitations for a group
-export function useGroupPendingInvitations(groupId: string) {
+export function useGroupPendingInvitations(groupId: string, enabled = true) {
   return useQuery({
     queryKey: ['group-pending-invitations', groupId],
     queryFn: async () => {
@@ -510,7 +523,7 @@ export function useGroupPendingInvitations(groupId: string) {
         invitedAt: string;
       }>;
     },
-    enabled: !!groupId,
+    enabled: !!groupId && enabled,
   });
 }
 

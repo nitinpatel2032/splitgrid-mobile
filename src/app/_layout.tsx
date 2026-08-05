@@ -63,16 +63,27 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    void registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
+    const register = () => void registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
+    register();
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') register();
+    });
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as any;
       if (data?.type === 'chat' && data.friendId) {
         router.push({ pathname: '/(friend)/chat', params: { id: String(data.friendId), name: String(data.friendName || 'Friend') } });
-      } else if (data?.type === 'group_invitation') {
+      } else if (data?.type === 'expense' && data.expenseId) {
+        router.push(`/(expense)/${String(data.expenseId)}`);
+      } else if (data?.type === 'group_invitation' || data?.type === 'friend_request' || data?.type === 'friend_request_accepted') {
         router.push('/(tabs)/dashboard');
+      } else if (data?.type === 'settlement') {
+        router.push('/(settlement)/history');
       }
     });
-    return () => subscription.remove();
+    return () => {
+      subscription.remove();
+      appStateSubscription.remove();
+    };
   }, [isAuthenticated, router]);
 
   return (

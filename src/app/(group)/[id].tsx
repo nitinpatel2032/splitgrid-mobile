@@ -43,6 +43,7 @@ import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
 import { useCurrencyConversion } from '../../hooks/useCurrencyConversion';
 import { api } from '../../services/api';
+import { EXPENSE_CATEGORY_ICONS } from '../../constants/expenseCategories';
 
 export default function GroupDetailsScreen() {
   const params = useLocalSearchParams();
@@ -61,6 +62,7 @@ export default function GroupDetailsScreen() {
   const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
   const [permanentDeleteConfirmation, setPermanentDeleteConfirmation] = useState('');
   const [loadingMoreExpenses, setLoadingMoreExpenses] = useState(false);
+  const [roleMember, setRoleMember] = useState<any | null>(null);
 
   // Fetch group data and balances via TanStack query
   const {
@@ -105,23 +107,23 @@ export default function GroupDetailsScreen() {
       }
     );
   };
-  const { data: balanceData } = useGroupBalances(groupId);
+  const { data: balanceData } = useGroupBalances(groupId, activeTab === 'balances');
   const addMemberMutation = useAddGroupMember(groupId);
   const updateSettingsMutation = useUpdateGroupSettings(groupId);
   const leaveGroupMutation = useLeaveGroup(groupId);
   const deleteGroupMutation = useDeleteGroup(groupId);
   const permanentDeleteGroupMutation = usePermanentlyDeleteGroup(groupId);
-  const { data: pendingInvitations, refetch: refetchPending } = useGroupPendingInvitations(groupId);
+  const { data: pendingInvitations, refetch: refetchPending } = useGroupPendingInvitations(groupId, activeTab === 'settings');
   const cancelInvitationMutation = useCancelGroupInvitation(groupId);
   const sendEmailInviteMutation = useSendEmailInvite(groupId);
   const removeMemberMutation = useRemoveGroupMember(groupId);
   const setGroupClosedMutation = useSetGroupClosed(groupId);
   const updateMemberRoleMutation = useUpdateGroupMemberRole(groupId);
   const sendReminderMutation = useSendPaymentReminder(groupId);
-  const { data: recurringExpenses = [] } = useRecurringExpenses();
+  const { data: recurringExpenses = [] } = useRecurringExpenses(activeTab === 'settings');
   const updateRecurringMutation = useUpdateRecurringExpense();
   const deleteRecurringMutation = useDeleteRecurringExpense();
-  const { data: settlementPlan } = useSettlementPlan(groupId);
+  const { data: settlementPlan } = useSettlementPlan(groupId, activeTab === 'balances');
   const deleteExpenseMutation = useDeleteExpense(groupId);
 
   // Rich fallback mock data
@@ -168,6 +170,34 @@ export default function GroupDetailsScreen() {
   );
   const isAdmin = currentMember?.role === 'admin' || currentMember?.role === 'owner' || String(mockGroup.createdBy || '') === String(currentUser?.id || '');
   const isOwner = String(mockGroup.createdBy || '') === String(currentUser?.id || '');
+
+  const openMemberProfile = (member: any) => {
+    const memberId = String(member.id || member.userId || '');
+    if (!memberId) return;
+    if (memberId === String(currentUser?.id || '')) {
+      router.push('/profile');
+      return;
+    }
+    router.push({
+      pathname: '/(friend)/[id]',
+      params: { id: memberId, name: member.name || 'Member', email: member.email || '', source: 'group' },
+    });
+  };
+
+  const openMemberChat = (member: any) => {
+    const memberId = String(member.id || member.userId || '');
+    if (!memberId || memberId === String(currentUser?.id || '')) return;
+    router.push({ pathname: '/(friend)/chat', params: { id: memberId, name: member.name || 'Member' } });
+  };
+
+  const handleMemberLongPress = (member: any) => {
+    const isCurrentUser = String(member.id || member.userId || '') === String(currentUser?.id || '');
+    Alert.alert(member.name || 'Group member', 'Choose what you want to do', [
+      { text: 'View profile', onPress: () => openMemberProfile(member) },
+      ...(!isCurrentUser ? [{ text: 'Open chat', onPress: () => openMemberChat(member) }] : []),
+      { text: 'Close', style: 'cancel' },
+    ]);
+  };
 
   const loadMoreExpenses = async () => {
     if (!group?.expensesNextCursor || loadingMoreExpenses) return;
@@ -324,20 +354,7 @@ export default function GroupDetailsScreen() {
   };
 
   const handleChangeRole = (member: any) => {
-    Alert.alert(
-      `Role for ${member.name}`,
-      'Admins can manage the group. Members can add expenses. View-only members cannot change financial data.',
-      [
-        ...(['admin', 'member', 'viewer'] as const).map((role) => ({
-          text: role === 'viewer' ? 'View only' : role.charAt(0).toUpperCase() + role.slice(1),
-          onPress: () => updateMemberRoleMutation.mutate(
-            { memberId: member.id, role },
-            { onError: (error: any) => Alert.alert('Role update failed', error.response?.data?.error || error.message) },
-          ),
-        })),
-        { text: 'Cancel', style: 'cancel' as const },
-      ],
-    );
+    setRoleMember(member);
   };
   const handleExportCSV = async () => {
     try {
@@ -689,15 +706,7 @@ export default function GroupDetailsScreen() {
   })).sort((a, b) => b.amount - a.amount);
 
   const renderExpenseItem = ({ item }: any) => {
-    const CATEGORY_ICONS: Record<string, string> = {
-      dining: '🍔',
-      travel: '✈️',
-      groceries: '🛒',
-      rent: '🏠',
-      entertainment: '🍿',
-      other: '📦',
-    };
-    const categoryIcon = CATEGORY_ICONS[item.category] || CATEGORY_ICONS.other;
+    const categoryIcon = EXPENSE_CATEGORY_ICONS[item.category] || EXPENSE_CATEGORY_ICONS.other;
 
     return (
       <TouchableOpacity
@@ -901,15 +910,22 @@ export default function GroupDetailsScreen() {
       <View style={styles.membersListContainer}>
         {mockGroup.members?.map((m: any) => (
           <View key={m.id || m.email} style={styles.memberItem}>
-            <View style={styles.memberAvatar}>
-              <Text style={styles.memberAvatarText}>
-                {(m.name || m.email || 'U').substring(0, 2).toUpperCase()}
-              </Text>
-            </View>
-            <View style={styles.memberInfo}>
-              <Text style={styles.memberName}>{m.name || 'Pending Invitation'}</Text>
-              <Text style={styles.memberEmail}>{m.email}</Text>
-            </View>
+            <TouchableOpacity
+              style={styles.memberProfileTarget}
+              onPress={() => openMemberProfile(m)}
+              onLongPress={() => handleMemberLongPress(m)}
+              delayLongPress={350}
+            >
+              <View style={styles.memberAvatar}>
+                <Text style={styles.memberAvatarText}>
+                  {(m.name || m.email || 'U').substring(0, 2).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.memberInfo}>
+                <Text style={styles.memberName}>{m.name || 'Pending Invitation'}</Text>
+                <Text style={styles.memberEmail}>{m.email}</Text>
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.adminBadge}
               disabled={!isOwner || m.id === currentUser?.id || m.role === 'owner' || updateMemberRoleMutation.isPending}
@@ -1293,15 +1309,22 @@ export default function GroupDetailsScreen() {
           <View style={styles.membersListContainer}>
             {(mockBalances.netBalances || []).map((nb: any) => (
               <View key={nb.userId} style={styles.memberItem}>
-                <View style={[styles.memberAvatar, { backgroundColor: nb.balance >= 0 ? THEME.success : THEME.danger, opacity: 0.85 }]}>
-                  <Text style={styles.memberAvatarText}>{(nb.name || 'U').substring(0, 2).toUpperCase()}</Text>
-                </View>
-                <View style={styles.memberInfo}>
-                  <Text style={styles.memberName}>{nb.name}</Text>
-                  <Text style={{ color: THEME.textMuted, fontSize: 12 }}>
-                    {nb.balance >= 0 ? 'Gets back' : 'Owes'}
-                  </Text>
-                </View>
+                <TouchableOpacity
+                  style={styles.memberProfileTarget}
+                  onPress={() => openMemberProfile({ id: nb.userId, name: nb.name })}
+                  onLongPress={() => handleMemberLongPress({ id: nb.userId, name: nb.name })}
+                  delayLongPress={350}
+                >
+                  <View style={[styles.memberAvatar, { backgroundColor: nb.balance >= 0 ? THEME.success : THEME.danger, opacity: 0.85 }]}>
+                    <Text style={styles.memberAvatarText}>{(nb.name || 'U').substring(0, 2).toUpperCase()}</Text>
+                  </View>
+                  <View style={styles.memberInfo}>
+                    <Text style={styles.memberName}>{nb.name}</Text>
+                    <Text style={{ color: THEME.textMuted, fontSize: 12 }}>
+                      {nb.balance >= 0 ? 'Gets back' : 'Owes'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
                 <Text style={[styles.memberName, { color: nb.balance >= 0 ? THEME.success : THEME.danger }]}>
                   {nb.balance >= 0 ? '+' : '-'}{formatDisplayMinor(Math.abs(nb.balance), mockGroup.baseCurrency)}
                 </Text>
@@ -1501,6 +1524,70 @@ export default function GroupDetailsScreen() {
           <Text style={styles.fabText}>+</Text>
         </TouchableOpacity>
       )}
+
+      <Modal
+        visible={!!roleMember}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !updateMemberRoleMutation.isPending && setRoleMember(null)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.modalBackdrop}
+          onPress={() => !updateMemberRoleMutation.isPending && setRoleMember(null)}
+        >
+          <View style={styles.roleModal} onStartShouldSetResponder={() => true}>
+            <View style={styles.modalHandle} />
+            <View style={styles.roleModalHeader}>
+              <View style={styles.roleModalIcon}><Text style={styles.roleModalIconText}>👤</Text></View>
+              <View style={styles.roleModalHeaderText}>
+                <Text style={styles.roleModalEyebrow}>GROUP MEMBER</Text>
+                <Text style={styles.roleModalTitle}>Role for {roleMember?.name}</Text>
+              </View>
+            </View>
+            <Text style={styles.roleModalDescription}>
+              Admins manage the group, members can add expenses, and view-only members cannot change financial data.
+            </Text>
+            {(['admin', 'member', 'viewer'] as const).map((role) => {
+              const active = roleMember?.role === role;
+              return (
+                <TouchableOpacity
+                  key={role}
+                  style={[styles.roleOption, active && styles.roleOptionActive]}
+                  disabled={updateMemberRoleMutation.isPending}
+                  onPress={() => updateMemberRoleMutation.mutate(
+                    { memberId: roleMember.id, role },
+                    {
+                      onSuccess: () => setRoleMember(null),
+                      onError: (error: any) => Alert.alert('Role update failed', error.response?.data?.error || error.message),
+                    },
+                  )}
+                >
+                  <View style={[styles.roleOptionIcon, active && styles.roleOptionIconActive]}>
+                    <Text style={styles.roleOptionIconText}>{role === 'admin' ? 'A' : role === 'member' ? 'M' : 'V'}</Text>
+                  </View>
+                  <View style={styles.roleOptionTextBlock}>
+                    <Text style={[styles.roleOptionTitle, active && styles.roleOptionTitleActive]}>
+                      {role === 'viewer' ? 'View only' : role.charAt(0).toUpperCase() + role.slice(1)}
+                    </Text>
+                    <Text style={styles.roleOptionDescription}>
+                      {role === 'admin' ? 'Manage members and group settings' : role === 'member' ? 'Add and manage their expenses' : 'Read-only access to group data'}
+                    </Text>
+                  </View>
+                  {active && <Text style={styles.roleSelectedMark}>✓</Text>}
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={styles.roleCancelButton}
+              disabled={updateMemberRoleMutation.isPending}
+              onPress={() => setRoleMember(null)}
+            >
+              <Text style={styles.roleCancelText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       <Modal
         visible={permanentDeleteOpen}
@@ -1717,6 +1804,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
     borderBottomColor: THEME.border,
   },
+  memberProfileTarget: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   memberAvatar: {
     width: 36,
     height: 36,
@@ -1931,6 +2019,27 @@ const styles = StyleSheet.create({
     padding: 20,
     backgroundColor: 'rgba(0,0,0,0.72)',
   },
+  roleModal: { borderRadius: 20, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card, paddingHorizontal: 18, paddingTop: 9, paddingBottom: 16 },
+  modalHandle: { width: 38, height: 4, alignSelf: 'center', borderRadius: 2, backgroundColor: THEME.border, marginBottom: 15 },
+  roleModalHeader: { flexDirection: 'row', alignItems: 'center' },
+  roleModalIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: 'rgba(99,102,241,0.16)', borderWidth: 1, borderColor: 'rgba(99,102,241,0.35)' },
+  roleModalIconText: { fontSize: 19 },
+  roleModalHeaderText: { flex: 1, minWidth: 0, marginLeft: 11 },
+  roleModalEyebrow: { color: THEME.primary, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
+  roleModalTitle: { color: THEME.text, fontSize: 18, fontWeight: '900', marginTop: 2 },
+  roleModalDescription: { color: THEME.textMuted, fontSize: 12, lineHeight: 18, marginTop: 12, marginBottom: 8 },
+  roleOption: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.background },
+  roleOptionActive: { borderColor: THEME.primary, backgroundColor: 'rgba(99,102,241,0.12)' },
+  roleOptionIcon: { width: 31, height: 31, alignItems: 'center', justifyContent: 'center', borderRadius: 10, marginRight: 10, backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border },
+  roleOptionIconActive: { borderColor: THEME.primary, backgroundColor: 'rgba(99,102,241,0.2)' },
+  roleOptionIconText: { color: THEME.text, fontSize: 11, fontWeight: '900' },
+  roleOptionTextBlock: { flex: 1 },
+  roleOptionTitle: { color: THEME.text, fontSize: 14, fontWeight: '800' },
+  roleOptionTitleActive: { color: THEME.primary },
+  roleOptionDescription: { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
+  roleSelectedMark: { color: THEME.primary, fontSize: 18, fontWeight: '900', marginLeft: 12 },
+  roleCancelButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 14, borderRadius: 11, backgroundColor: THEME.background, borderWidth: 1, borderColor: THEME.border },
+  roleCancelText: { color: THEME.textMuted, fontSize: 13, fontWeight: '800' },
   permanentDeleteModal: {
     borderRadius: 16,
     borderWidth: 1,

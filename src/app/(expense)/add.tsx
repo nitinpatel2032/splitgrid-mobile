@@ -20,6 +20,7 @@ import { currencySymbol } from '../../utils/currency';
 import { THEME } from '../../ui/theme';
 import { enqueueExpense, makeClientRequestId } from '../../services/offlineExpenseQueue';
 import { readOfflineCache, writeOfflineCache } from '../../services/offlineCache';
+import { EXPENSE_CATEGORIES } from '../../constants/expenseCategories';
 
 export default function AddExpenseScreen() {
   const params = useLocalSearchParams();
@@ -532,14 +533,7 @@ export default function AddExpenseScreen() {
 
         <Text style={styles.label}>Category</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll} contentContainerStyle={styles.categoryScrollContainer}>
-          {[
-            { id: 'dining', label: 'Food 🍔' },
-            { id: 'travel', label: 'Travel ✈️' },
-            { id: 'groceries', label: 'Groceries 🛒' },
-            { id: 'rent', label: 'Rent 🏠' },
-            { id: 'entertainment', label: 'Entertainment 🍿' },
-            { id: 'other', label: 'Other 📦' },
-          ].map((cat) => {
+          {EXPENSE_CATEGORIES.map((cat) => {
             const isSelected = category === cat.id;
             return (
               <TouchableOpacity
@@ -556,7 +550,7 @@ export default function AddExpenseScreen() {
                     isSelected && styles.categoryBtnTextActive,
                   ]}
                 >
-                  {cat.label}
+                  {cat.label} {cat.icon}
                 </Text>
               </TouchableOpacity>
             );

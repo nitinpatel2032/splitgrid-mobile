@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   RefreshControl,
   ScrollView,
   SectionList,
@@ -130,6 +131,23 @@ export default function ActivityScreen() {
   const [groupFilter, setGroupFilter] = useState('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [mineOnly, setMineOnly] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const clearActivity = useMutation({
+    mutationFn: async (scope: 'today' | 'last7days' | 'last30days' | 'all') => (await api.delete('/notifications', { data: { scope } })).data.data,
+    onSuccess: () => {
+      setClearOpen(false);
+      queryClient.removeQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+    },
+    onError: (error: any) => Alert.alert('Unable to clear activity', error.response?.data?.error || 'Please try again.'),
+  });
+
+  const confirmClear = (scope: 'today' | 'last7days' | 'last30days' | 'all', label: string) => {
+    Alert.alert('Clear activity?', `${label} will be hidden from your Activity feed. Your expenses, settlements, groups and balances will not be deleted.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: () => clearActivity.mutate(scope) },
+    ]);
+  };
 
   const unreadCount = unreadData?.count || 0;
   const groups = useMemo(() => {
@@ -316,11 +334,12 @@ export default function ActivityScreen() {
       <PageHeader
         title="Activity"
         subtitle={`${filtered.length} event${filtered.length === 1 ? '' : 's'}${unreadCount ? ` • ${unreadCount} unread` : ''}`}
-        right={unreadCount ? (
-          <TouchableOpacity style={styles.markReadButton} onPress={() => markAllRead.mutate(undefined)} disabled={markAllRead.isPending}>
+        right={<View style={styles.headerActions}>
+          {!!unreadCount && <TouchableOpacity style={styles.markReadButton} onPress={() => markAllRead.mutate(undefined)} disabled={markAllRead.isPending}>
             <Text style={styles.markReadText}>Mark read</Text>
-          </TouchableOpacity>
-        ) : undefined}
+          </TouchableOpacity>}
+          <TouchableOpacity style={styles.manageButton} onPress={() => setClearOpen(true)}><Text style={styles.manageText}>Clear</Text></TouchableOpacity>
+        </View>}
       />
 
       <View style={styles.filters}>
@@ -391,6 +410,24 @@ export default function ActivityScreen() {
           }
         />
       )}
+      <Modal visible={clearOpen} transparent animationType="fade" onRequestClose={() => !clearActivity.isPending && setClearOpen(false)}>
+        <TouchableOpacity activeOpacity={1} style={styles.clearBackdrop} onPress={() => !clearActivity.isPending && setClearOpen(false)}>
+          <View style={styles.clearModal} onStartShouldSetResponder={() => true}>
+            <View style={styles.clearHandle} />
+            <Text style={styles.clearTitle}>Clear activity</Text>
+            <Text style={styles.clearDescription}>Choose what to hide from your feed. Financial data and the system audit trail remain safe.</Text>
+            {[
+              { scope: 'today' as const, title: 'Today', detail: 'Hide activity from today only' },
+              { scope: 'last7days' as const, title: 'Last 7 days', detail: 'Hide the most recent week' },
+              { scope: 'last30days' as const, title: 'Last 30 days', detail: 'Hide the most recent month' },
+              { scope: 'all' as const, title: 'All activity', detail: 'Start with an empty Activity feed' },
+            ].map((option) => <TouchableOpacity key={option.scope} style={[styles.clearOption, option.scope === 'all' && styles.clearOptionDanger]} disabled={clearActivity.isPending} onPress={() => confirmClear(option.scope, option.title)}>
+              <View style={{ flex: 1 }}><Text style={[styles.clearOptionTitle, option.scope === 'all' && styles.clearOptionDangerText]}>{option.title}</Text><Text style={styles.clearOptionDetail}>{option.detail}</Text></View><Text style={styles.clearChevron}>›</Text>
+            </TouchableOpacity>)}
+            <TouchableOpacity style={styles.clearClose} disabled={clearActivity.isPending} onPress={() => setClearOpen(false)}><Text style={styles.clearCloseText}>Cancel</Text></TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -399,6 +436,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   markReadButton: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8, backgroundColor: 'rgba(99,102,241,0.12)' },
   markReadText: { color: THEME.primary, fontSize: 12, fontWeight: '800' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  manageButton: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(239,68,68,0.35)', backgroundColor: 'rgba(239,68,68,0.08)' },
+  manageText: { color: THEME.danger, fontSize: 12, fontWeight: '800' },
   filters: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: THEME.border, backgroundColor: THEME.card },
   filterScroll: { paddingHorizontal: 14, gap: 8, paddingBottom: 8 },
   chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 17, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.background },
@@ -411,6 +451,19 @@ const styles = StyleSheet.create({
   quickText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
   quickTextActive: { color: THEME.primary },
   clearText: { color: THEME.danger, fontSize: 11, fontWeight: '700', marginLeft: 2 },
+  clearBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.72)' },
+  clearModal: { paddingHorizontal: 18, paddingTop: 9, paddingBottom: 20, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
+  clearHandle: { width: 38, height: 4, alignSelf: 'center', borderRadius: 2, backgroundColor: THEME.border, marginBottom: 15 },
+  clearTitle: { color: THEME.text, fontSize: 19, fontWeight: '900' },
+  clearDescription: { color: THEME.textMuted, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 8 },
+  clearOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, paddingVertical: 9, marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.background },
+  clearOptionDanger: { borderColor: 'rgba(239,68,68,0.35)', backgroundColor: 'rgba(239,68,68,0.07)' },
+  clearOptionTitle: { color: THEME.text, fontSize: 14, fontWeight: '800' },
+  clearOptionDangerText: { color: THEME.danger },
+  clearOptionDetail: { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
+  clearChevron: { color: THEME.textMuted, fontSize: 24, marginLeft: 10 },
+  clearClose: { minHeight: 45, alignItems: 'center', justifyContent: 'center', marginTop: 14, borderRadius: 11, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.background },
+  clearCloseText: { color: THEME.textMuted, fontSize: 13, fontWeight: '800' },
   list: { paddingHorizontal: 14, paddingBottom: 32 },
   sectionTitle: { color: THEME.textMuted, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.7, paddingTop: 16, paddingBottom: 8 },
   card: { flexDirection: 'row', padding: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
