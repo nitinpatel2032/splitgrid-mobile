@@ -125,12 +125,11 @@ export default function DashboardScreen() {
     <View style={styles.container}>
       {/* Upper Profile and Quick Info Bar */}
       <PageHeader
-        title={`Hello, ${user?.name || 'Nitin'}`}
-        subtitle="Your shared expenses at a glance"
+        title="SplitGrid"
         right={(
           <View style={styles.topBarRight}>
             <TouchableOpacity style={styles.quickSplitIconBtn} onPress={() => router.push('/search')}>
-              <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.accent }}>Search</Text>
+              <Text accessibilityLabel="Search" style={{ fontSize: 18, fontWeight: 'bold', color: THEME.accent }}>{'\uD83D\uDD0D'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.quickSplitIconBtn} onPress={() => router.push('/bill-splitter')}>
               <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.accent }}>Quick Split</Text>

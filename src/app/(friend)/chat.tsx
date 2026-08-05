@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platfo
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
-import { socket } from '../../services/socket';
+import { connectSocket } from '../../services/socket';
 import { useAuthStore } from '../../store/authStore';
 import { THEME } from '../../ui/theme';
 
@@ -25,6 +25,7 @@ export default function FriendChatScreen() {
   const params = useLocalSearchParams();
   const friendId = params.id as string; const friendName = (params.name as string) || 'Friend';
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const queryClient = useQueryClient(); const listRef = useRef<FlatList<Message>>(null);
   const initialScrollDone = useRef(false);
   const [text, setText] = useState(''); const [replyingTo, setReplyingTo] = useState<Message | null>(null); const [editing, setEditing] = useState<Message | null>(null);
@@ -85,15 +86,28 @@ export default function FriendChatScreen() {
     onSuccess: (_response, id) => queryClient.setQueryData<Message[]>(queryKey, (current = []) => current.filter((item) => item._id !== id)),
     onError: (error: any) => Alert.alert('Cannot permanently delete message', error.response?.data?.error || 'Please try again.'),
   });
+  const clearChat = useMutation({
+    mutationFn: async () => (await api.delete(`/friends/${friendId}/messages`)).data.data as { clearedCount: number },
+    onSuccess: () => {
+      queryClient.setQueryData<Message[]>(queryKey, []);
+      queryClient.removeQueries({ queryKey: ['friend-messages-search', friendId] });
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      setOlderCursor(null); setSearchText(''); setSearchOpen(false); setReplyingTo(null); setEditing(null); setActionMessage(null);
+    },
+    onError: (error: any) => Alert.alert('Could not clear chat', error.response?.data?.error || 'Please try again.'),
+  });
 
   useEffect(() => {
+    if (!currentUserId || !accessToken) return;
+    const activeSocket = connectSocket(currentUserId, accessToken);
     const add = (message: Message) => { if (message.senderId !== friendId && message.receiverId !== friendId) return; queryClient.setQueryData<Message[]>(queryKey, (current = []) => current.some((item) => item._id === message._id) ? current : [...current, message]); requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true })); };
     const update = (message: Message) => queryClient.setQueryData<Message[]>(queryKey, (current = []) => current.map((item) => item._id === message._id ? message : item));
     const remove = ({ messageId, deletedAt }: any) => queryClient.setQueryData<Message[]>(queryKey, (current = []) => current.map((item) => item._id === messageId ? { ...item, text: '', deletedAt } : item));
     const removePermanently = ({ messageId }: any) => queryClient.setQueryData<Message[]>(queryKey, (current = []) => current.filter((item) => item._id !== messageId));
-    socket?.on('friend_message', add); socket?.on('friend_message_updated', update); socket?.on('friend_message_deleted', remove); socket?.on('friend_message_removed', removePermanently);
-    return () => { socket?.off('friend_message', add); socket?.off('friend_message_updated', update); socket?.off('friend_message_deleted', remove); socket?.off('friend_message_removed', removePermanently); };
-  }, [friendId, queryClient]);
+    const refreshAfterReconnect = () => void queryClient.invalidateQueries({ queryKey });
+    activeSocket.on('friend_message', add); activeSocket.on('friend_message_updated', update); activeSocket.on('friend_message_deleted', remove); activeSocket.on('friend_message_removed', removePermanently); activeSocket.on('connect', refreshAfterReconnect);
+    return () => { activeSocket.off('friend_message', add); activeSocket.off('friend_message_updated', update); activeSocket.off('friend_message_deleted', remove); activeSocket.off('friend_message_removed', removePermanently); activeSocket.off('connect', refreshAfterReconnect); };
+  }, [friendId, currentUserId, accessToken, queryClient]);
 
   const submit = () => {
     const value = text.trim(); if (!value) return; setText('');
@@ -108,7 +122,7 @@ export default function FriendChatScreen() {
   return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
     <Stack.Screen options={{
       title: friendName,
-      headerRight: () => <TouchableOpacity onPress={() => { setSearchOpen((value) => !value); setSearchText(''); }}><Text style={styles.headerSearch}>{searchOpen ? 'Close' : 'Search'}</Text></TouchableOpacity>,
+      headerRight: () => <View style={styles.headerActions}><TouchableOpacity onPress={() => { setSearchOpen((value) => !value); setSearchText(''); }}><Text style={styles.headerSearch}>{searchOpen ? 'Close' : 'Search'}</Text></TouchableOpacity><TouchableOpacity disabled={clearChat.isPending || messages.length === 0} onPress={() => Alert.alert('Clear chat?', `This removes all messages with ${friendName} from your view only. It will not clear their chat.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => clearChat.mutate() }])}><Text style={[styles.headerClear, (clearChat.isPending || messages.length === 0) && styles.headerDisabled]}>{clearChat.isPending ? 'Clearing...' : 'Clear'}</Text></TouchableOpacity></View>,
     }} />
     {searchOpen && <View style={styles.searchBar}>
       <TextInput autoFocus style={styles.searchInput} value={searchText} onChangeText={setSearchText} placeholder="Search messages" placeholderTextColor={THEME.textMuted} returnKeyType="search" />
@@ -149,6 +163,6 @@ export default function FriendChatScreen() {
 
 const styles = StyleSheet.create({
   container:{flex:1,backgroundColor:THEME.background},center:{flex:1,alignItems:'center',justifyContent:'center',padding:24},messageList:{padding:14,paddingBottom:10},emptyList:{flexGrow:1,justifyContent:'center'},loadOlder:{color:THEME.accent,fontSize:11,fontWeight:'800',textAlign:'center',paddingVertical:9},messageRow:{flexDirection:'row',marginBottom:7},myRow:{justifyContent:'flex-end'},theirRow:{justifyContent:'flex-start'},bubble:{maxWidth:'82%',paddingHorizontal:12,paddingTop:8,paddingBottom:5,borderRadius:15},myBubble:{backgroundColor:THEME.primary,borderBottomRightRadius:4},theirBubble:{backgroundColor:THEME.card,borderWidth:1,borderColor:THEME.border,borderBottomLeftRadius:4},pendingBubble:{opacity:.62},messageText:{color:THEME.text,fontSize:14,lineHeight:19},deletedText:{color:'#D1D5DB',fontStyle:'italic'},timeText:{color:'#D1D5DB',opacity:.72,fontSize:8,textAlign:'right',marginTop:3},dayRow:{alignItems:'center',marginVertical:9},dayText:{color:THEME.textMuted,fontSize:10,fontWeight:'800',paddingHorizontal:10,paddingVertical:4,borderRadius:10,backgroundColor:THEME.card},replyQuote:{borderLeftWidth:3,borderLeftColor:THEME.accent,paddingLeft:8,paddingVertical:3,marginBottom:6,backgroundColor:'rgba(0,0,0,.12)'},replyName:{color:THEME.accent,fontSize:9,fontWeight:'900'},replyText:{color:'#D1D5DB',fontSize:10,marginTop:2},modeBar:{flexDirection:'row',alignItems:'center',paddingHorizontal:13,paddingVertical:8,backgroundColor:THEME.card,borderTopWidth:1,borderTopColor:THEME.border},modeTitle:{color:THEME.accent,fontSize:10,fontWeight:'900'},modeText:{color:THEME.textMuted,fontSize:10,marginTop:2},close:{color:THEME.text,fontSize:24,paddingHorizontal:8},composer:{flexDirection:'row',alignItems:'flex-end',padding:9,borderTopWidth:1,borderTopColor:THEME.border,backgroundColor:THEME.card},input:{flex:1,minHeight:42,maxHeight:105,borderRadius:21,paddingHorizontal:15,paddingVertical:10,color:THEME.text,backgroundColor:THEME.background,borderWidth:1,borderColor:THEME.border},sendButton:{height:42,minWidth:62,marginLeft:7,paddingHorizontal:13,borderRadius:21,backgroundColor:THEME.accent,alignItems:'center',justifyContent:'center'},sendDisabled:{opacity:.4},sendText:{color:'#071512',fontWeight:'900'},emptyText:{color:THEME.textMuted,fontSize:13,textAlign:'center'},errorTitle:{color:THEME.text,fontSize:16,fontWeight:'700'},retry:{color:THEME.accent,marginTop:10,fontWeight:'700'},
-  headerSearch:{color:THEME.accent,fontSize:12,fontWeight:'800'},searchBar:{flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:12,paddingVertical:8,backgroundColor:THEME.card,borderBottomWidth:1,borderBottomColor:THEME.border},searchInput:{flex:1,minHeight:38,paddingHorizontal:13,paddingVertical:7,borderRadius:19,color:THEME.text,backgroundColor:THEME.background,borderWidth:1,borderColor:THEME.border},searchCount:{color:THEME.textMuted,fontSize:11,fontWeight:'800'},searchClear:{color:THEME.text,fontSize:23,paddingHorizontal:4},
+  headerActions:{flexDirection:'row',alignItems:'center',gap:14},headerSearch:{color:THEME.accent,fontSize:12,fontWeight:'800'},headerClear:{color:THEME.danger,fontSize:12,fontWeight:'800'},headerDisabled:{opacity:.4},searchBar:{flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:12,paddingVertical:8,backgroundColor:THEME.card,borderBottomWidth:1,borderBottomColor:THEME.border},searchInput:{flex:1,minHeight:38,paddingHorizontal:13,paddingVertical:7,borderRadius:19,color:THEME.text,backgroundColor:THEME.background,borderWidth:1,borderColor:THEME.border},searchCount:{color:THEME.textMuted,fontSize:11,fontWeight:'800'},searchClear:{color:THEME.text,fontSize:23,paddingHorizontal:4},
   actionBackdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(0,0,0,.7)'},actionModal:{paddingHorizontal:18,paddingTop:9,paddingBottom:20,borderTopLeftRadius:22,borderTopRightRadius:22,backgroundColor:THEME.card,borderWidth:1,borderColor:THEME.border},actionHandle:{width:38,height:4,alignSelf:'center',borderRadius:2,backgroundColor:THEME.border,marginBottom:14},actionTitle:{color:THEME.text,fontSize:18,fontWeight:'900'},actionPreview:{color:THEME.textMuted,fontSize:12,lineHeight:17,marginTop:4,marginBottom:9},actionButton:{minHeight:46,justifyContent:'center',paddingHorizontal:14,marginTop:8,borderRadius:11,backgroundColor:THEME.background,borderWidth:1,borderColor:THEME.border},actionButtonText:{color:THEME.text,fontSize:13,fontWeight:'800'},actionDanger:{borderColor:'rgba(239,68,68,.4)',backgroundColor:'rgba(239,68,68,.08)'},actionDangerText:{color:THEME.danger,fontSize:13,fontWeight:'900'},expiredHint:{color:THEME.warning,fontSize:11,lineHeight:16,marginTop:12},actionClose:{minHeight:45,alignItems:'center',justifyContent:'center',marginTop:14,borderRadius:11,backgroundColor:THEME.primary},actionCloseText:{color:'#FFF',fontSize:13,fontWeight:'900'},
 });

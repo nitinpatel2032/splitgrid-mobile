@@ -237,13 +237,16 @@ export default function FriendsScreen() {
             <TouchableOpacity style={[styles.requestTab, requestTab === 'incoming' && styles.requestTabActive]} onPress={() => setRequestTab('incoming')}><Text style={[styles.requestTabText, requestTab === 'incoming' && styles.requestTabTextActive]}>Incoming ({incomingRequests.length})</Text></TouchableOpacity>
             <TouchableOpacity style={[styles.requestTab, requestTab === 'sent' && styles.requestTabActive]} onPress={() => setRequestTab('sent')}><Text style={[styles.requestTabText, requestTab === 'sent' && styles.requestTabTextActive]}>Sent ({sentRequests.length})</Text></TouchableOpacity>
           </View>
-          {(requestTab === 'incoming' ? incomingRequests : sentRequests).map((req: any) => (
-            <View key={req.requestId} style={styles.pendingCard}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.pendingName}>{(req.sender || req.recipient).name}</Text>
-                <Text style={styles.pendingEmail}>
-                  {(req.sender || req.recipient).username ? `@${(req.sender || req.recipient).username}` : (req.sender || req.recipient).phoneHint || 'SplitGrid user'}
-                </Text>
+          {(requestTab === 'incoming' ? incomingRequests : sentRequests).map((req: any) => {
+            const person = req.sender || req.recipient;
+            const parts = String(person.name || '').trim().split(/\s+/).filter(Boolean);
+            const initials = parts.length > 1 ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase() : (parts[0]?.[0] || 'U').toUpperCase();
+            return <View key={req.requestId} style={styles.pendingCard}>
+              <View style={styles.requestAvatar}><Text style={styles.requestAvatarText}>{initials}</Text></View>
+              <View style={styles.requestInfo}>
+                <Text style={styles.pendingName}>{person.name}</Text>
+                <Text style={styles.pendingEmail}>{person.username ? `@${person.username}` : person.phoneHint || 'SplitGrid user'}</Text>
+                <Text style={styles.requestStatus}>{requestTab === 'incoming' ? 'Wants to connect with you' : 'Waiting for response'}</Text>
               </View>
               <View style={styles.pendingActions}>
                 {requestTab === 'incoming' ? <><TouchableOpacity
@@ -259,8 +262,8 @@ export default function FriendsScreen() {
                   <Text style={styles.rejectBtnText}>Decline</Text>
                 </TouchableOpacity></> : <TouchableOpacity style={[styles.actionBtn, styles.rejectBtn]} disabled={cancelRequestMutation.isPending} onPress={() => cancelRequestMutation.mutate(req.requestId, { onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to cancel request') })}><Text style={styles.rejectBtnText}>Cancel</Text></TouchableOpacity>}
               </View>
-            </View>
-          ))}
+            </View>;
+          })}
         </View>
       )}
 
@@ -389,19 +392,25 @@ const styles = StyleSheet.create({
   pendingSection: {
     marginBottom: 20,
     backgroundColor: THEME.card,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: THEME.border,
-    padding: 12,
+    padding: 14,
   },
   pendingCard: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 0.5,
-    borderBottomColor: THEME.border,
-    paddingVertical: 10,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: THEME.background,
   },
+  requestAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: 'rgba(99,102,241,.2)', borderWidth: 1, borderColor: THEME.primary },
+  requestAvatarText: { color: THEME.text, fontSize: 12, fontWeight: '900' },
+  requestInfo: { flex: 1, minWidth: 0 },
+  requestStatus: { color: THEME.accent, fontSize: 9, fontWeight: '700', marginTop: 3 },
   pendingName: {
     color: THEME.text,
     fontWeight: 'bold',
@@ -414,11 +423,12 @@ const styles = StyleSheet.create({
   },
   pendingActions: {
     flexDirection: 'row',
+    alignItems: 'center',
   },
   actionBtn: {
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 4,
+    borderRadius: 9,
     marginLeft: 6,
   },
   acceptBtn: {
@@ -556,8 +566,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: 'bold',
   },
-  requestTabs: { flexDirection: 'row', gap: 7, marginBottom: 10 },
-  requestTab: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: THEME.border },
+  requestTabs: { flexDirection: 'row', gap: 7, marginTop: 12, marginBottom: 4, padding: 3, borderRadius: 11, backgroundColor: THEME.background },
+  requestTab: { flex: 1, alignItems: 'center', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, borderWidth: 1, borderColor: 'transparent' },
   requestTabActive: { borderColor: THEME.accent, backgroundColor: 'rgba(20, 184, 166, 0.12)' },
   requestTabText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
   requestTabTextActive: { color: THEME.accent },

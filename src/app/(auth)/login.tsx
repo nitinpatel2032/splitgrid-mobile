@@ -14,7 +14,7 @@ import { useAuthStore } from '../../store/authStore';
 import { THEME } from '../../ui/theme';
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   
@@ -22,14 +22,14 @@ export default function LoginScreen() {
   const loginStore = useAuthStore((state) => state.login);
 
   const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
+    if (!identifier.trim() || !password.trim()) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
 
     setLoading(true);
     try {
-      const response = await api.post('/auth/login', { email, password });
+      const response = await api.post('/auth/login', { identifier: identifier.trim().toLowerCase(), password });
       const { accessToken, refreshToken, user } = response.data.data;
 
       // Update Zustand Auth Store
@@ -44,7 +44,7 @@ export default function LoginScreen() {
         Alert.alert('Verification Required', 'Your email is not verified. Let\'s verify it.', [
           {
             text: 'OK',
-            onPress: () => router.push({ pathname: '/(auth)/verify-email', params: { email } }),
+            onPress: () => router.push({ pathname: '/(auth)/verify-email', params: { email: error.response?.data?.data?.email || identifier } }),
           },
         ]);
       } else {
@@ -65,15 +65,15 @@ export default function LoginScreen() {
       <View style={styles.card}>
         <Text style={styles.title}>Welcome Back</Text>
 
-        <Text style={styles.label}>Email Address</Text>
+        <Text style={styles.label}>Email or username</Text>
         <TextInput
           style={styles.input}
-          placeholder="yourname@example.com"
+          placeholder="Email address or username"
           placeholderTextColor={THEME.textMuted}
           keyboardType="email-address"
           autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
+          value={identifier}
+          onChangeText={setIdentifier}
         />
 
         <Text style={styles.label}>Password</Text>

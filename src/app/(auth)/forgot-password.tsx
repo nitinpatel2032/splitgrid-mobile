@@ -4,12 +4,12 @@ import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
 import { THEME } from '../../ui/theme';
 
-type Step = 'email' | 'otp' | 'password';
+type Step = 'identifier' | 'otp' | 'password';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>('email');
-  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<Step>('identifier');
+  const [identifier, setIdentifier] = useState('');
   const [code, setCode] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [password, setPassword] = useState('');
@@ -17,12 +17,12 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
 
   const requestCode = async () => {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) return Alert.alert('Valid email required', 'Enter your SplitGrid account email.');
+    const normalizedIdentifier = identifier.trim().toLowerCase();
+    if (normalizedIdentifier.length < 3) return Alert.alert('Account required', 'Enter your SplitGrid email address or username.');
     setLoading(true);
     try {
-      await api.post('/auth/forgot-password', { email: normalizedEmail });
-      setEmail(normalizedEmail);
+      await api.post('/auth/forgot-password', { identifier: normalizedIdentifier });
+      setIdentifier(normalizedIdentifier);
       setStep('otp');
     } catch (error: any) {
       Alert.alert('Unable to send code', error.response?.data?.error || 'Please try again.');
@@ -33,7 +33,7 @@ export default function ForgotPasswordScreen() {
     if (!/^\d{6}$/.test(code)) return Alert.alert('Invalid code', 'Enter the six-digit code from your email.');
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/verify-reset-otp', { email, code });
+      const { data } = await api.post('/auth/verify-reset-otp', { identifier, code });
       setResetToken(data.data.resetToken);
       setStep('password');
     } catch (error: any) {
@@ -53,10 +53,10 @@ export default function ForgotPasswordScreen() {
     } finally { setLoading(false); }
   };
 
-  const titles = { email: 'Forgot password?', otp: 'Enter email code', password: 'Create new password' };
+  const titles = { identifier: 'Forgot password?', otp: 'Enter email code', password: 'Create new password' };
   const descriptions = {
-    email: 'We will send a six-digit verification code to your email.',
-    otp: `Enter the code sent to ${email}. It expires in 15 minutes.`,
+    identifier: 'Enter your email or username. We will send a six-digit code to your registered email.',
+    otp: 'Enter the code sent to your registered email. It expires in 15 minutes.',
     password: 'Choose a strong password with at least eight characters.',
   };
 
@@ -66,16 +66,16 @@ export default function ForgotPasswordScreen() {
         <Text style={styles.logo}>Split<Text style={styles.logoAccent}>Grid</Text></Text>
         <View style={styles.card}>
           <View style={styles.steps}>
-            {(['email', 'otp', 'password'] as Step[]).map((value, index) => (
-              <View key={value} style={[styles.stepDot, value === step && styles.stepDotActive, index < ['email', 'otp', 'password'].indexOf(step) && styles.stepDotComplete]} />
+            {(['identifier', 'otp', 'password'] as Step[]).map((value, index) => (
+              <View key={value} style={[styles.stepDot, value === step && styles.stepDotActive, index < ['identifier', 'otp', 'password'].indexOf(step) && styles.stepDotComplete]} />
             ))}
           </View>
           <Text style={styles.title}>{titles[step]}</Text>
           <Text style={styles.description}>{descriptions[step]}</Text>
 
-          {step === 'email' && <>
-            <Text style={styles.label}>Email address</Text>
-            <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="yourname@example.com" placeholderTextColor={THEME.textMuted} />
+          {step === 'identifier' && <>
+            <Text style={styles.label}>Email or username</Text>
+            <TextInput style={styles.input} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" placeholder="Email address or username" placeholderTextColor={THEME.textMuted} />
             <TouchableOpacity style={styles.button} onPress={requestCode} disabled={loading}>{loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Send verification code</Text>}</TouchableOpacity>
           </>}
 

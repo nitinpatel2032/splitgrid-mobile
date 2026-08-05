@@ -4,17 +4,32 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/a
 const SOCKET_URL = API_BASE_URL.replace('/api/v1', '');
 
 export let socket: Socket | null = null;
+let socketAccessToken: string | null = null;
 
-export function connectSocket(userId: string) {
+export function connectSocket(userId: string, accessToken: string) {
   if (socket) {
+    const tokenChanged = socketAccessToken !== accessToken;
+    socketAccessToken = accessToken;
+    socket.auth = { token: accessToken };
+    if (socket.connected && tokenChanged) {
+      socket.disconnect();
+      socket.connect();
+      return socket;
+    }
     if (socket.connected) return socket;
     socket.connect();
     return socket;
   }
 
+  socketAccessToken = accessToken;
   socket = io(SOCKET_URL, {
     transports: ['websocket'],
     autoConnect: true,
+    auth: { token: accessToken },
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 5_000,
   });
 
   socket.on('connect', () => {
@@ -33,4 +48,5 @@ export function disconnectSocket() {
   if (socket) {
     socket.disconnect();
   }
+  socketAccessToken = null;
 }

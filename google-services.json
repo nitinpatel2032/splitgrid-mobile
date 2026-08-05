@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "510591530556",
+    "project_id": "splitgrid-bbeea",
+    "storage_bucket": "splitgrid-bbeea.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:510591530556:android:e23ab192fca59972c0f539",
+        "android_client_info": {
+          "package_name": "com.nitinpatel.splitgrid"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCbTMemR9Tg9l2UzGBGQtoFN7DZlh6eEbc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

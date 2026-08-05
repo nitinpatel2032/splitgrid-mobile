@@ -16,7 +16,7 @@ import { useFriendsList } from '../../hooks/useFriends';
 import { THEME } from '../../ui/theme';
 import { SUPPORTED_CURRENCIES } from '../../utils/currency';
 
-const CATEGORIES = ['trip', 'home', 'couple', 'event', 'office', 'personal', 'family', 'friends', 'project', 'other'] as const;
+const CATEGORIES = ['trip', 'home', 'couple', 'event', 'office', 'personal', 'family', 'friends', 'other'] as const;
 const CATEGORY_ICONS: Record<string, string> = {
   trip: '✈️',
   home: '🏠',

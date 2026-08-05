@@ -16,11 +16,13 @@
   },
   "android": {
     "package": "com.nitinpatel.splitgrid",
-    "versionCode": 11,
+    "versionCode": 12,
+    "googleServicesFile": "./google-services.json",
     "icon": "./assets/splitgrid-icon.png"
   },
   "plugins": [
     "expo-secure-store",
+    "expo-local-authentication",
     "expo-asset",
     [
       "expo-image-picker",

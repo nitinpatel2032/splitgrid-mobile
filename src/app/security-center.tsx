@@ -1,10 +1,11 @@
-import React from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { THEME } from '../ui/theme';
+import { authenticateAppUnlock, getBiometricAvailability, isBiometricLockEnabled, setBiometricLockEnabled } from '../services/biometricLock';
 
 const readableDevice = (value: string) => {
   if (/android|okhttp/i.test(value)) return 'Android device';
@@ -18,6 +19,27 @@ export default function SecurityCenterScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  useEffect(() => { void isBiometricLockEnabled().then(setBiometricEnabled); }, []);
+  const toggleBiometric = async (enabled: boolean) => {
+    setBiometricBusy(true);
+    try {
+      if (enabled) {
+        const availability = await getBiometricAvailability();
+        if (!availability.hasHardware || !availability.isEnrolled) {
+          Alert.alert('Biometric lock unavailable', 'Set up fingerprint, face recognition, or a device screen lock first.');
+          return;
+        }
+        const result = await authenticateAppUnlock();
+        if (!result.success) return;
+      }
+      await setBiometricLockEnabled(enabled);
+      setBiometricEnabled(enabled);
+    } catch {
+      Alert.alert('Could not update app lock', 'Please try again.');
+    } finally { setBiometricBusy(false); }
+  };
   const { data: sessions = [], isLoading, refetch } = useQuery({
     queryKey: ['active-sessions'],
     queryFn: async () => {
@@ -59,7 +81,13 @@ export default function SecurityCenterScreen() {
           keyExtractor={(item: any) => item.id}
           contentContainerStyle={styles.list}
           ListHeaderComponent={
-            sessions.length > 1 ? (
+            <View>
+              <View style={styles.biometricCard}>
+                <View style={styles.biometricIcon}><Text style={styles.biometricIconText}>◎</Text></View>
+                <View style={{ flex: 1 }}><Text style={styles.biometricTitle}>Biometric app lock</Text><Text style={styles.biometricText}>Require fingerprint, face recognition, or device authentication when reopening SplitGrid.</Text></View>
+                <Switch value={biometricEnabled} disabled={biometricBusy} onValueChange={(value) => void toggleBiometric(value)} trackColor={{ false: THEME.border, true: THEME.primary }} thumbColor="#FFFFFF" />
+              </View>
+            {sessions.length > 1 ? (
               <TouchableOpacity
                 style={styles.revokeOthers}
                 onPress={() => Alert.alert('Sign out other devices?', 'Your current device will remain signed in.', [
@@ -69,7 +97,8 @@ export default function SecurityCenterScreen() {
               >
                 <Text style={styles.revokeOthersText}>Sign out all other devices</Text>
               </TouchableOpacity>
-            ) : null
+            ) : null}
+            </View>
           }
           renderItem={({ item }: any) => (
             <View style={[styles.session, item.isCurrent && styles.currentSession]}>
@@ -111,6 +140,11 @@ const styles = StyleSheet.create({
   noticeText: { color: THEME.textMuted, fontSize: 11, lineHeight: 17, marginTop: 4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 14, paddingBottom: 30 },
+  biometricCard: { flexDirection: 'row', alignItems: 'center', padding: 13, marginBottom: 12, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(99,102,241,.45)', backgroundColor: THEME.card },
+  biometricIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: 'rgba(99,102,241,.15)' },
+  biometricIconText: { color: THEME.primary, fontSize: 22, fontWeight: '900' },
+  biometricTitle: { color: THEME.text, fontSize: 12, fontWeight: '900' },
+  biometricText: { color: THEME.textMuted, fontSize: 9, lineHeight: 13, marginTop: 3, paddingRight: 8 },
   revokeOthers: { alignItems: 'center', padding: 11, marginBottom: 10, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(239,68,68,0.4)' },
   revokeOthersText: { color: THEME.danger, fontSize: 12, fontWeight: '800' },
   session: { flexDirection: 'row', alignItems: 'center', padding: 13, marginBottom: 9, borderRadius: 11, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },

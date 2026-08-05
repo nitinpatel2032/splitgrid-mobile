@@ -6,6 +6,7 @@ import { api } from '../services/api';
 
 export function useWebSockets() {
   const user = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const queryClient = useQueryClient();
 
   // Fetch groups so we can join their socket rooms
@@ -31,13 +32,13 @@ export function useWebSockets() {
   }, [groups]);
 
   useEffect(() => {
-    if (!user?.id) {
+    if (!user?.id || !accessToken) {
       disconnectSocket();
       return;
     }
 
     // Connect to websocket server
-    const activeSocket = connectSocket(user.id);
+    const activeSocket = connectSocket(user.id, accessToken);
 
     // Setup socket listeners
     const handleConnect = () => {
@@ -109,7 +110,7 @@ export function useWebSockets() {
       activeSocket.off('group_data_updated', handleGroupDataUpdated);
       activeSocket.off('expense_comments_updated', handleCommentsUpdated);
     };
-  }, [user?.id, queryClient]);
+  }, [user?.id, accessToken, queryClient]);
 
   // Join group rooms whenever groups list changes or updates
   useEffect(() => {
