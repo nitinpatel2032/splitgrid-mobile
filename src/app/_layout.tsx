@@ -4,7 +4,7 @@ import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { useWebSockets } from '../hooks/useWebSockets';
-import { THEME } from '../ui/theme';
+import { AppThemeProvider, useAppTheme, useThemedStyles } from '../ui/theme';
 import { getQueuedExpenses, syncQueuedExpenses } from '../services/offlineExpenseQueue';
 import { useAuthStore } from '../store/authStore';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { registerPushNotifications } from '../services/pushNotifications';
 import { authenticateAppUnlock, isBiometricLockEnabled } from '../services/biometricLock';
+import { createStyles } from '../ui/styles/appLayout.styles';
 
 // Initialize TanStack Query Client for API state caching
 const queryClient = new QueryClient({
@@ -26,6 +27,7 @@ const queryClient = new QueryClient({
 });
 
 function AppWrapper({ children }: { children: React.ReactNode }) {
+  const styles = useThemedStyles(createStyles);
   useWebSockets();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -158,23 +160,25 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function RootLayout() {
+function ThemedRootLayout() {
+  const { theme, resolvedMode } = useAppTheme();
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="light" />
+      <StatusBar style={resolvedMode === 'dark' ? 'light' : 'dark'} />
       <AppWrapper>
         <Stack
           screenOptions={{
             headerStyle: {
-              backgroundColor: THEME.card,
+              backgroundColor: theme.card,
             },
-            headerTintColor: THEME.text,
+            headerTintColor: theme.text,
             headerTitleStyle: {
               fontWeight: '800',
+              fontSize: 17,
             },
             headerShadowVisible: false,
             contentStyle: {
-              backgroundColor: THEME.background,
+              backgroundColor: theme.background,
             },
           }}
         >
@@ -189,6 +193,11 @@ export default function RootLayout() {
           <Stack.Screen name="(group)/[id]" options={{ title: 'Group Details' }} />
           <Stack.Screen name="(group)/create" options={{ title: 'Create Group', presentation: 'modal' }} />
           <Stack.Screen name="(group)/report" options={{ headerShown: false }} />
+          <Stack.Screen name="(contract)/create" options={{ title: 'Create Contract', presentation: 'modal' }} />
+          <Stack.Screen name="(contract)/[id]" options={{ title: 'Contract Details' }} />
+          <Stack.Screen name="(contract)/transaction" options={{ title: 'Contract Transaction', presentation: 'modal' }} />
+          <Stack.Screen name="(contract)/manage" options={{ title: 'Manage Contract' }} />
+          <Stack.Screen name="(contract)/transactions" options={{ title: 'Contract Ledger' }} />
           <Stack.Screen name="(expense)/[id]" options={{ title: 'Expense Details' }} />
           <Stack.Screen name="(expense)/add" options={{ title: 'Add Expense', presentation: 'modal' }} />
           <Stack.Screen name="(settlement)/add" options={{ title: 'Record Settlement', presentation: 'modal' }} />
@@ -203,14 +212,6 @@ export default function RootLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 1000, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: THEME.background },
-  lockIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderWidth: 1, borderColor: THEME.primary, backgroundColor: 'rgba(99,102,241,.16)' },
-  lockIconText: { color: THEME.primary, fontSize: 38, fontWeight: '900' },
-  lockTitle: { color: THEME.text, fontSize: 22, fontWeight: '900' },
-  lockText: { maxWidth: 310, color: THEME.textMuted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8 },
-  unlockButton: { minWidth: 150, minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 22, borderRadius: 12, backgroundColor: THEME.primary },
-  unlockText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  syncBanner: { position: 'absolute', left: 12, right: 12, bottom: 14, minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 9, backgroundColor: '#312E81', borderWidth: 1, borderColor: THEME.primary },
-  syncBannerText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', textAlign: 'center' },
-});
+export default function RootLayout() {
+  return <AppThemeProvider><ThemedRootLayout /></AppThemeProvider>;
+}

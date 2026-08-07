@@ -2,9 +2,13 @@ import React, { useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
-import { THEME } from '../ui/theme';
+
+import { createStyles } from '../ui/styles/appIndex.styles';
+import { useAppTheme, useThemedStyles } from '../ui/theme';
 
 export default function IndexScreen() {
+  const { theme } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
@@ -21,16 +25,7 @@ export default function IndexScreen() {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color={THEME.accent} />
+      <ActivityIndicator size="large" color={theme.accent} />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: THEME.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-});

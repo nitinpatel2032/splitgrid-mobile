@@ -8,6 +8,8 @@
     "bundler": "metro"
   },
   "ios": {
+    "bundleIdentifier": "com.nitinpatel.splitgrid",
+    "buildNumber": "1.0.0",
     "infoPlist": {
       "NSAppTransportSecurity": {
         "NSAllowsArbitraryLoads": false

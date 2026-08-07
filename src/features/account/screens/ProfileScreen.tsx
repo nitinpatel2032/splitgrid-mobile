@@ -1,0 +1,359 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+  Linking,
+  Platform,
+} from 'react-native';
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { useAuthStore } from '../../../store/authStore';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../../services/api';
+
+import { createStyles } from './profile.styles';
+import { ProfileAccountInfo } from '../components/ProfileAccountInfo';
+import { ProfileNotificationPreferences } from '../components/ProfileNotificationPreferences';
+import { ProfileSecurityAndAbout } from '../components/ProfileSecurityAndAbout';
+import { useThemedStyles } from '../../../ui/theme';
+
+const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'];
+type AndroidVersionInfo = {
+  latestVersionCode: number;
+  apkUrl?: string;
+  releaseNotes?: string;
+};
+
+export default function ProfileScreen() {
+  const styles = useThemedStyles(createStyles);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { user, logout, login, accessToken, refreshToken } = useAuthStore();
+  const installedVersionCode = Number(
+    Constants.nativeBuildVersion || Constants.expoConfig?.android?.versionCode || 0
+  );
+  const appVersion = Constants.expoConfig?.version || '1.0.0';
+  const { data: androidVersion, isFetching: checkingUpdate, refetch: checkForUpdate } = useQuery<AndroidVersionInfo>({
+    queryKey: ['android-app-version'],
+    queryFn: async () => {
+      const { data } = await api.get('/app/android-version');
+      return data.data;
+    },
+    enabled: Platform.OS === 'android',
+    staleTime: 15 * 60 * 1000,
+    retry: 1,
+  });
+  const updateAvailable = Boolean(
+    androidVersion?.apkUrl
+    && androidVersion.latestVersionCode > installedVersionCode
+  );
+
+  const [editingName, setEditingName] = useState(false);
+  const [nameValue, setNameValue] = useState(user?.name || '');
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [usernameValue, setUsernameValue] = useState(user?.username || '');
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneValue, setPhoneValue] = useState(user?.phone || '');
+  const [editingCurrency, setEditingCurrency] = useState(false);
+  const [editingUpi, setEditingUpi] = useState(false);
+  const [upiValue, setUpiValue] = useState(user?.upiId || '');
+  const [editingSplitMethod, setEditingSplitMethod] = useState(false);
+
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+
+  const { data: groups } = useQuery({
+    queryKey: ['groups'],
+    queryFn: async () => {
+      const { data } = await api.get('/groups');
+      return data.data;
+    },
+    enabled: !!user,
+  });
+
+  const { data: friends } = useQuery({
+    queryKey: ['friends'],
+    queryFn: async () => {
+      const { data } = await api.get('/friends');
+      return data.data;
+    },
+    enabled: !!user,
+  });
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (fields: { 
+      name?: string; 
+      username?: string;
+      phone?: string;
+      defaultCurrency?: string; 
+      upiId?: string | null;
+      notificationPreferences?: {
+        expenseCreated: boolean;
+        settlementLogged: boolean;
+        groupInvites: boolean;
+      };
+      defaultSplitMethod?: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment';
+    }) => {
+      const { data } = await api.put('/users/me', fields);
+      return data.data;
+    },
+    onSuccess: (updated) => {
+      // Update store with latest profile data
+      if (user && accessToken && refreshToken) {
+        login(
+          {
+            id: updated.id,
+            email: updated.email,
+            name: updated.name,
+            username: updated.username,
+            phone: updated.phone,
+            defaultCurrency: updated.defaultCurrency,
+            avatarUrl: updated.avatarUrl,
+            upiId: updated.upiId,
+            notificationPreferences: updated.notificationPreferences,
+            defaultSplitMethod: updated.defaultSplitMethod,
+          },
+          accessToken,
+          refreshToken
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: async (body: { currentPassword: string; newPassword: string }) => {
+      const { data } = await api.put('/users/me/password', body);
+      return data;
+    },
+  });
+
+  const handleSaveName = () => {
+    if (!nameValue.trim()) {
+      Alert.alert('Error', 'Name cannot be empty');
+      return;
+    }
+    updateProfileMutation.mutate(
+      { name: nameValue.trim() },
+      {
+        onSuccess: () => {
+          setEditingName(false);
+          Alert.alert('Updated', 'Your name has been updated.');
+        },
+        onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update'),
+      }
+    );
+  };
+
+  const handleSaveUsername = () => {
+    const username = usernameValue.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+      Alert.alert('Invalid username', 'Use 3-24 lowercase letters, numbers, or underscores.');
+      return;
+    }
+    updateProfileMutation.mutate({ username }, {
+      onSuccess: () => setEditingUsername(false),
+      onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update username'),
+    });
+  };
+
+  const handleSavePhone = () => {
+    if (phoneValue.replace(/\D/g, '').length < 7) {
+      Alert.alert('Invalid mobile number', 'Enter a valid mobile number including country code.');
+      return;
+    }
+    updateProfileMutation.mutate({ phone: phoneValue.trim() }, {
+      onSuccess: () => setEditingPhone(false),
+      onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update mobile number'),
+    });
+  };
+
+  const handleSelectCurrency = (curr: string) => {
+    updateProfileMutation.mutate(
+      { defaultCurrency: curr },
+      {
+        onSuccess: () => {
+          setEditingCurrency(false);
+          Alert.alert('Updated', `Default currency set to ${curr}.`);
+        },
+        onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update'),
+      }
+    );
+  };
+
+  const handleTogglePref = (key: 'expenseCreated' | 'settlementLogged' | 'groupInvites', currentVal: boolean) => {
+    const currentPrefs = user?.notificationPreferences || {
+      expenseCreated: true,
+      settlementLogged: true,
+      groupInvites: true,
+    };
+    const newPrefs = {
+      ...currentPrefs,
+      [key]: !currentVal,
+    };
+
+    updateProfileMutation.mutate(
+      { notificationPreferences: newPrefs },
+      {
+        onError: (err: any) => {
+          Alert.alert('Error', err.response?.data?.error || 'Failed to update notification settings');
+        },
+      }
+    );
+  };
+
+  const handleSelectSplitMethod = (method: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment') => {
+    updateProfileMutation.mutate(
+      { defaultSplitMethod: method },
+      {
+        onSuccess: () => {
+          setEditingSplitMethod(false);
+          Alert.alert('Updated', `Default split method updated to ${method.toUpperCase()}.`);
+        },
+        onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update settings'),
+      }
+    );
+  };
+
+  const handleSaveUpi = () => {
+    if (upiValue.trim() && !/^[\w.-]+@[\w.-]+$/.test(upiValue.trim())) {
+      Alert.alert('Error', 'Please enter a valid UPI ID (e.g. user@bank)');
+      return;
+    }
+    updateProfileMutation.mutate(
+      { upiId: upiValue.trim() || null },
+      {
+        onSuccess: () => {
+          setEditingUpi(false);
+          Alert.alert('Updated', 'Your UPI ID has been updated.');
+        },
+        onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update UPI ID'),
+      }
+    );
+  };
+
+  const handleChangePassword = () => {
+    if (!currentPw || !newPw || !confirmPw) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+    if (newPw !== confirmPw) {
+      Alert.alert('Error', 'New passwords do not match');
+      return;
+    }
+    if (newPw.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters');
+      return;
+    }
+    changePasswordMutation.mutate(
+      { currentPassword: currentPw, newPassword: newPw },
+      {
+        onSuccess: () => {
+          setChangingPassword(false);
+          setCurrentPw('');
+          setNewPw('');
+          setConfirmPw('');
+          Alert.alert('Password updated', 'Please log in again with your new password.', [
+            {
+              text: 'Log in',
+              onPress: () => {
+                logout();
+                queryClient.clear();
+                router.replace('/(auth)/login');
+              },
+            },
+          ]);
+        },
+        onError: (err: any) =>
+          Alert.alert('Error', err.response?.data?.error || 'Failed to change password'),
+      }
+    );
+  };
+
+  const handleLogout = () => {
+    Alert.alert('Confirm Logout', 'Are you sure you want to log out from SplitGrid?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            if (refreshToken) await api.post('/auth/logout', { refreshToken });
+          } catch {
+            // Local logout must still succeed if the device is offline.
+          } finally {
+            logout();
+            queryClient.clear();
+            router.replace('/(auth)/login');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleAppUpdate = () => {
+    if (!androidVersion?.apkUrl) return;
+    Alert.alert(
+      'Update SplitGrid',
+      androidVersion.releaseNotes || 'A newer version of SplitGrid is available.',
+      [
+        { text: 'Later', style: 'cancel' },
+        {
+          text: 'Download',
+          onPress: () => {
+            void Linking.openURL(androidVersion.apkUrl!);
+          },
+        },
+      ],
+    );
+  };
+
+  const initialLetter = user?.name ? user.name.substring(0, 1).toUpperCase() : 'N';
+
+  const accountModel = { user, editingName, setEditingName, nameValue, setNameValue, handleSaveName, updateProfileMutation, editingUsername, setEditingUsername, usernameValue, setUsernameValue, handleSaveUsername, editingPhone, setEditingPhone, phoneValue, setPhoneValue, handleSavePhone, editingCurrency, setEditingCurrency, handleSelectCurrency, currencies: CURRENCIES, editingSplitMethod, setEditingSplitMethod, handleSelectSplitMethod, editingUpi, setEditingUpi, upiValue, setUpiValue, handleSaveUpi };
+  const preferencesModel = { user, handleTogglePref };
+  const securityModel = { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate, handleLogout };
+
+  return (
+    <ScrollView style={styles.container}>
+      {/* Avatar Header */}
+      <View style={styles.header}>
+        <View style={styles.avatarLarge}>
+          <Text style={styles.avatarText}>{initialLetter}</Text>
+        </View>
+        <Text style={styles.userName}>{user?.name || 'User'}</Text>
+        <Text style={styles.userEmail}>{user?.email}</Text>
+      </View>
+
+      {/* Stats */}
+      <View style={styles.metricsContainer}>
+        <View style={styles.metricBox}>
+          <Text style={styles.metricVal}>{groups?.length ?? 0}</Text>
+          <Text style={styles.metricLabel}>Groups</Text>
+        </View>
+        <View style={styles.metricDivider} />
+        <View style={styles.metricBox}>
+          <Text style={styles.metricVal}>{friends?.length ?? 0}</Text>
+          <Text style={styles.metricLabel}>Friends</Text>
+        </View>
+        <View style={styles.metricDivider} />
+        <View style={styles.metricBox}>
+          <Text style={styles.metricVal}>{user?.defaultCurrency || 'INR'}</Text>
+          <Text style={styles.metricLabel}>Currency</Text>
+        </View>
+      </View>
+
+      <ProfileAccountInfo model={accountModel} />
+
+      <ProfileNotificationPreferences model={preferencesModel} />
+
+      <ProfileSecurityAndAbout model={securityModel} />
+    </ScrollView>
+  );
+}

@@ -1,0 +1,85 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useDeleteSettlement, useSettlementHistory } from '../../../hooks/useExpenses';
+import { useAuthStore } from '../../../store/authStore';
+import { currencySymbol } from '../../../utils/currency';
+import { surfaceShadow, type Theme } from '../../../ui/theme';
+
+export const createStyles = (THEME: Theme) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: THEME.background },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { color: THEME.textMuted, marginTop: 12, fontSize: 15 },
+  listContent: { padding: 16, paddingBottom: 32 },
+  summaryBar: {
+    ...surfaceShadow(THEME),
+    flexDirection: 'row',
+    backgroundColor: THEME.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 14,
+    marginBottom: 16,
+  },
+  summaryItem: { flex: 1, alignItems: 'center' },
+  summaryLabel: { color: THEME.textMuted, fontSize: 12, marginBottom: 4 },
+  summaryVal: { fontSize: 18, fontWeight: 'bold' },
+  summaryDivider: { width: 1, backgroundColor: THEME.border, marginHorizontal: 12 },
+  card: {
+    ...surfaceShadow(THEME),
+    backgroundColor: THEME.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 14,
+    marginBottom: 10,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start' },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+  cardInfo: { flex: 1 },
+  cardTitle: { color: THEME.text, fontSize: 14, fontWeight: '600', marginBottom: 4 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  methodBadge: { color: THEME.textMuted, fontSize: 12 },
+  dateText: { color: THEME.textMuted, fontSize: 11 },
+  notes: { color: THEME.textMuted, fontSize: 12, marginTop: 4, fontStyle: 'italic' },
+  amount: { fontSize: 16, fontWeight: 'bold' },
+  statusRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: THEME.border,
+  },
+  statusChip: {
+    backgroundColor: 'rgba(16,185,129,0.12)',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  statusChipText: { color: THEME.success, fontSize: 10, fontWeight: 'bold' },
+  currencyText: { color: THEME.textMuted, fontSize: 11 },
+  deleteButton: { minHeight: 40, justifyContent: 'center', alignSelf: 'flex-end', paddingTop: 10, paddingHorizontal: 8 },
+  deleteButtonText: { color: THEME.danger, fontSize: 12, fontWeight: '700' },
+  emptyState: { alignItems: 'center', margin: 16, marginTop: 36, paddingVertical: 44, paddingHorizontal: 32, borderRadius: 16, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
+  emptyIcon: { fontSize: 48, marginBottom: 16 },
+  emptyTitle: { color: THEME.text, fontSize: 20, fontWeight: 'bold', marginBottom: 8 },
+  emptySubtitle: { color: THEME.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+});
