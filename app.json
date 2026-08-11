@@ -1,5 +1,6 @@
 {
   "name": "SplitGrid",
+  "version": "1.0.1",
   "slug": "splitgrid",
   "scheme": "splitgrid",
   "icon": "./assets/splitgrid-icon.png",
@@ -18,7 +19,7 @@
   },
   "android": {
     "package": "com.nitinpatel.splitgrid",
-    "versionCode": 13,
+    "versionCode": 14,
     "googleServicesFile": "./google-services.json",
     "icon": "./assets/splitgrid-icon.png"
   },
