@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { createStyles } from '../screens/[id].styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
@@ -61,8 +61,8 @@ export function PermanentDeleteGroupModal({ visible, groupName, confirmation, pe
   const styles = useThemedStyles(createStyles);
   const confirmed = confirmation === groupName;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => !pending && onCancel()}>
-      <View style={styles.modalBackdrop}>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => !pending && onCancel()}>
+      <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.permanentDeleteModal}>
           <Text style={styles.permanentDeleteTitle}>Permanently delete group?</Text>
           <Text style={styles.permanentDeleteWarning}>This cannot be undone. All expenses, settlements, comments, invitations, members and activity for this group will be removed from the database.</Text>
@@ -75,7 +75,7 @@ export function PermanentDeleteGroupModal({ visible, groupName, confirmation, pe
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

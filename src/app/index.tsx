@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
+import { getLastMenuPath } from '../services/navigationMemory';
 
 import { createStyles } from '../ui/styles/appIndex.styles';
 import { useAppTheme, useThemedStyles } from '../ui/theme';
@@ -12,6 +13,7 @@ export default function IndexScreen() {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
+  const usageMode = useAuthStore((state) => state.user?.usageMode);
   const hydrate = useAuthStore((state) => state.hydrate);
 
   useEffect(() => {
@@ -20,8 +22,18 @@ export default function IndexScreen() {
 
   useEffect(() => {
     if (isLoading) return;
-    router.replace(isAuthenticated ? '/(tabs)/dashboard' : '/(auth)/login');
-  }, [isAuthenticated, isLoading, router]);
+    let cancelled = false;
+    if (!isAuthenticated) {
+      router.replace('/(auth)/login');
+      return;
+    }
+    void getLastMenuPath(usageMode).then((path) => {
+      if (!cancelled) router.replace(path);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isLoading, router, usageMode]);
 
   return (
     <View style={styles.container}>

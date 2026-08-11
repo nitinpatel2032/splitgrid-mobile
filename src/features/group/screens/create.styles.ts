@@ -128,6 +128,9 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
 
   // Friends Invite Card
   friendsCard: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     backgroundColor: THEME.card,
     borderRadius: 12,
     borderWidth: 1,
@@ -165,7 +168,27 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     marginBottom: 14,
     lineHeight: 18,
   },
-  emptyFriends: {
+  friendSearchBox: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 10,
+    backgroundColor: THEME.background,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  friendSearchIcon: { color: THEME.textMuted, fontSize: 20, marginRight: 8 },
+  friendSearchInput: { flex: 1, minHeight: 44, color: THEME.text, fontSize: 14, paddingVertical: 8 },
+  friendSearchClear: { color: THEME.textMuted, fontSize: 24, paddingLeft: 10, paddingVertical: 4 },
+  friendSelectionTools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 9 },
+  friendSelectionSummary: { flex: 1, color: THEME.textMuted, fontSize: 11 },
+  friendSelectionAction: { color: THEME.primary, fontSize: 12, fontWeight: '800', paddingVertical: 4 },  friendListViewport: {
+    maxHeight: 326,
+    borderRadius: 10,
+  },
+  friendListContent: { paddingBottom: 2 },  emptyFriends: {
     paddingVertical: 16,
     alignItems: 'center',
   },
@@ -178,6 +201,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   friendRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 60,
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 10,

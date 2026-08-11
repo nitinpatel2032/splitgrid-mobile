@@ -49,11 +49,11 @@ export default function CreateContractScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={80}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
-          <Text style={styles.intro}>Set the approved budget and client details. Payments and spending can be recorded after creation.</Text>
+          <Text style={styles.intro}>Set the approved budget and party details. Payments and expenses can be recorded after creation.</Text>
           <Text style={styles.label}>Contract name *</Text>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Office renovation" placeholderTextColor={theme.textMuted} maxLength={120} />
-          <Text style={styles.label}>Client *</Text>
-          <TextInput style={styles.input} value={clientName} onChangeText={setClientName} placeholder="Client or organization" placeholderTextColor={theme.textMuted} maxLength={120} />
+          <Text style={styles.label}>Party / Client *</Text>
+          <TextInput style={styles.input} value={clientName} onChangeText={setClientName} placeholder="Person or company giving you the work" placeholderTextColor={theme.textMuted} maxLength={120} />
           <Text style={styles.label}>Approved budget *</Text>
           <TextInput style={styles.input} value={budget} onChangeText={(value) => setBudget(value.replace(/[^0-9.]/g, ''))} placeholder="0.00" placeholderTextColor={theme.textMuted} keyboardType="decimal-pad" />
           <Text style={styles.label}>Currency</Text>

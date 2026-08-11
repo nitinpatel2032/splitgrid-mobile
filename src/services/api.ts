@@ -87,6 +87,12 @@ api.interceptors.response.use(
       }
     }
 
+    if (error.response?.status === 403 && error.response?.data?.code === 'ACCOUNT_SUSPENDED') {
+      useAuthStore.getState().logout();
+      router.replace('/(auth)/login');
+      return Promise.reject(error);
+    }
+
     // Direct 401 handler (e.g. no token sent because store was wiped during Metro reload)
     if (error.response && error.response.status === 401) {
       useAuthStore.getState().logout();

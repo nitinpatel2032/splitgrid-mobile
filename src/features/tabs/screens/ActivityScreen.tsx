@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/dateTime';
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
@@ -74,14 +75,7 @@ function actionMatches(type: string, filter: ActionFilter) {
 }
 
 function dateSection(dateValue?: string) {
-  const value = dateValue ? new Date(dateValue) : new Date();
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const itemStart = new Date(value.getFullYear(), value.getMonth(), value.getDate());
-  const difference = Math.round((start.getTime() - itemStart.getTime()) / 86400000);
-  if (difference === 0) return 'Today';
-  if (difference === 1) return 'Yesterday';
-  return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: value.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return formatDate(dateValue || new Date());
 }
 
 function cleanDescription(description: string, actor: string) {

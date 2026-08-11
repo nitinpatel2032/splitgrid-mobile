@@ -32,7 +32,16 @@ export default function AnalyticsScreen() {
     queryKey: ['groups'],
     queryFn: async () => (await api.get('/groups')).data.data,
   });
-  const { data, isLoading, isError, refetch, isFetching } = useQuery<Analytics>({
+  const { data: insightData } = useQuery({
+    queryKey: ['dashboard-insights'],
+    queryFn: async () => (await api.get('/users/me/dashboard-insights')).data.data as {
+      currentMonthByCurrency: CurrencyAmounts;
+      previousMonthByCurrency: CurrencyAmounts;
+      categories: Array<{ category: string; amountsByCurrency: CurrencyAmounts }>;
+      people: Array<{ id: string; name: string; amountsByCurrency: CurrencyAmounts }>;
+    },
+  });
+  const { data: contracts = [] } = useQuery<any[]>({ queryKey: ['contracts'], queryFn: async () => (await api.get('/contracts')).data.data });  const { data, isLoading, isError, refetch, isFetching } = useQuery<Analytics>({
     queryKey: ['user-analytics', periodMonths, groupId],
     queryFn: async () => {
       const response = await api.get('/users/me/analytics', { params: { months: periodMonths, groupId: groupId === 'all' ? undefined : groupId } });
@@ -48,6 +57,13 @@ export default function AnalyticsScreen() {
       ? null
       : values.reduce<number>((sum, value) => sum + (value || 0), 0);
   };
+  const currentInsightTotal = convertBuckets(insightData?.currentMonthByCurrency);
+  const previousInsightTotal = convertBuckets(insightData?.previousMonthByCurrency);
+  const insightChange = currentInsightTotal !== null && previousInsightTotal !== null && previousInsightTotal > 0 ? ((currentInsightTotal - previousInsightTotal) / previousInsightTotal) * 100 : null;
+  const topInsightCategory = (insightData?.categories || []).map((item) => ({ ...item, total: convertBuckets(item.amountsByCurrency) || 0 })).sort((a, b) => b.total - a.total)[0];
+  const topInsightPerson = (insightData?.people || []).map((item) => ({ ...item, total: convertBuckets(item.amountsByCurrency) || 0 })).sort((a, b) => b.total - a.total)[0];
+  const largestBalanceGroup = groups.map((group: any) => ({ ...group, convertedBalance: convertMinor(group.myNetBalance || 0, group.baseCurrency) })).filter((group: any) => typeof group.convertedBalance === 'number').sort((a: any, b: any) => Math.abs(b.convertedBalance) - Math.abs(a.convertedBalance))[0];
+  const contractCashPosition = contracts.map((contract: any) => convertMinor(contract.summary.received - contract.summary.spent, contract.currency)).filter((value): value is number => typeof value === 'number').reduce((sum, value) => sum + value, 0);
   const months = (data?.monthlyTrend ?? []).map((item) => ({
     ...item,
     amount: convertBuckets(item.amountsByCurrency, item.amount) ?? 0,
@@ -101,6 +117,14 @@ export default function AnalyticsScreen() {
         {[{ _id: 'all', name: 'All groups' }, ...groups].map((group: any) => <TouchableOpacity key={group._id} style={[styles.chip, groupId === group._id && styles.chipActive]} onPress={() => setGroupId(group._id)}><Text style={[styles.chipText, groupId === group._id && styles.chipTextActive]}>{group.name}</Text></TouchableOpacity>)}
       </ScrollView>
 
+      <Text style={styles.insightsHeading}>Quick insights</Text>
+      <View style={styles.insightGrid}>
+        <View style={styles.insightCard}><Text style={styles.insightLabel}>THIS MONTH</Text><Text style={styles.insightValue}>{currentInsightTotal === null ? 'Rates unavailable' : money(currentInsightTotal)}</Text><Text style={[styles.insightMeta, insightChange !== null && { color: insightChange > 0 ? theme.warning : theme.success }]}>{insightChange === null ? 'No prior comparison' : `${insightChange > 0 ? '+' : ''}${insightChange.toFixed(0)}% vs last month`}</Text></View>
+        <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP CATEGORY</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightCategory ? (EXPENSE_CATEGORY_LABELS[topInsightCategory.category] || topInsightCategory.category) : 'No spending'}</Text><Text style={styles.insightMeta}>{topInsightCategory ? money(topInsightCategory.total) : 'This month'}</Text></View>
+        <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP PAYER</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightPerson?.name || 'No payments'}</Text><Text style={styles.insightMeta}>{topInsightPerson ? money(topInsightPerson.total) : 'This month'}</Text></View>
+        <View style={styles.insightCard}><Text style={styles.insightLabel}>LARGEST OPEN BALANCE</Text><Text style={styles.insightValue} numberOfLines={1}>{largestBalanceGroup?.name || 'All settled'}</Text><Text style={styles.insightMeta}>{largestBalanceGroup ? money(Math.abs(largestBalanceGroup.convertedBalance)) : 'No unpaid balance'}</Text></View>
+        <View style={[styles.insightCard, styles.wideInsight]}><Text style={styles.insightLabel}>CONTRACT CASH POSITION</Text><Text style={[styles.insightValue, { color: contractCashPosition >= 0 ? theme.success : theme.warning }]}>{money(Math.abs(contractCashPosition))}</Text><Text style={styles.insightMeta}>{contractCashPosition >= 0 ? 'Received minus spending' : 'Spending exceeds receipts'} · {contracts.length} contract{contracts.length === 1 ? '' : 's'}</Text></View>
+      </View>
       {isError ? (
         <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Could not load spending</Text><Text style={styles.emptyText}>Pull down to try again.</Text></View>
       ) : data?.totalPersonalSpending === 0 ? (

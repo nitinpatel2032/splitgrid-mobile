@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/dateTime';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -64,7 +65,7 @@ export default function GlobalSearchScreen() {
               <Text style={styles.resultTitle}>{item.title}</Text>
               <Text style={styles.resultSubtitle}>{item.subtitle}</Text>
             </View>
-            <Text style={styles.date}>{new Date(item.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</Text>
+            <Text style={styles.date}>{formatDate(item.date)}</Text>
           </TouchableOpacity>
         )}
         ListEmptyComponent={

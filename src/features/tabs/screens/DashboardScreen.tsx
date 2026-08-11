@@ -84,6 +84,7 @@ export default function DashboardScreen() {
 
   const netBalance = totalOwedToMe - totalIOwe;
 
+
   const renderGroupItem = ({ item }: any) => {
     const isPositive = item.myNetBalance >= 0;
 

@@ -53,6 +53,33 @@ export function useAddGroupMember(groupId: string) {
   });
 }
 
+export function useAddGroupGuest(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const { data } = await api.post('/groups/' + groupId + '/guests', { name });
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances', groupId] });
+    },
+  });
+}
+
+export function useRemoveGroupGuest(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (guestId: string) => {
+      const { data } = await api.delete('/groups/' + groupId + '/guests/' + guestId);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances', groupId] });
+    },
+  });
+}
 export function useGroupInvitations() {
   return useQuery({
     queryKey: ['group-invitations'],
@@ -278,6 +305,20 @@ export function useSendEmailInvite(groupId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['group-pending-invitations', groupId] });
+    },
+  });
+}
+
+export function useRenameGroupGuest(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { guestId: string; name: string }) => {
+      const { data } = await api.patch('/groups/' + groupId + '/guests/' + input.guestId, { name: input.name });
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-balances', groupId] });
     },
   });
 }

@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../services/api';
 import { UI, useAppTheme } from '../../ui/theme';
+import { saveLastMenu } from '../../services/navigationMemory';
+import { useAuthStore } from '../../store/authStore';
 
 function NotificationBadge({ count }: { count: number }) {
   const { theme } = useAppTheme();
@@ -36,6 +38,7 @@ function NotificationBadge({ count }: { count: number }) {
 export default function TabLayout() {
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const usageMode = useAuthStore((state) => state.user?.usageMode || 'everything');
   const { data: unreadData } = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: async () => {
@@ -70,12 +73,15 @@ export default function TabLayout() {
         tabBarItemStyle: { paddingVertical: 2 },
       }}
     >
-      <Tabs.Screen name="dashboard" options={{ title: 'Groups', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} color={color} size={21} /> }} />
-      <Tabs.Screen name="friends" options={{ title: 'Friends', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'person' : 'person-outline'} color={color} size={21} /> }} />
-      <Tabs.Screen name="analytics" options={{ title: 'Spending', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={21} /> }} />
-      <Tabs.Screen name="contracts" options={{ title: 'Contracts', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} /> }} />
-      <Tabs.Screen
+      {usageMode === 'personal_spending' ? <Tabs.Screen name="analytics" listeners={{ tabPress: () => void saveLastMenu('analytics') }} options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={21} /> }} /> : null}
+      {usageMode === 'contractor' ? <Tabs.Screen name="contracts" listeners={{ tabPress: () => void saveLastMenu('contracts') }} options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} /> }} /> : null}
+      {usageMode !== 'personal_spending' && usageMode !== 'contractor' ? <Tabs.Screen name="dashboard" listeners={{ tabPress: () => void saveLastMenu('dashboard') }} options={{ title: usageMode === 'group_expenses' ? 'Home' : 'Groups', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} color={color} size={21} /> }} /> : null}
+      {usageMode === 'personal_spending' || usageMode === 'contractor' ? <Tabs.Screen name="dashboard" listeners={{ tabPress: () => void saveLastMenu('dashboard') }} options={{ title: 'Groups', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} color={color} size={21} /> }} /> : null}
+      <Tabs.Screen name="friends" listeners={{ tabPress: () => void saveLastMenu('friends') }} options={{ title: 'Friends', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'person' : 'person-outline'} color={color} size={21} /> }} />
+      {usageMode !== 'personal_spending' ? <Tabs.Screen name="analytics" listeners={{ tabPress: () => void saveLastMenu('analytics') }} options={{ title: 'Spending', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={21} /> }} /> : null}
+      {usageMode !== 'contractor' ? <Tabs.Screen name="contracts" listeners={{ tabPress: () => void saveLastMenu('contracts') }} options={{ title: 'Contracts', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} /> }} /> : null}      <Tabs.Screen
         name="activity"
+        listeners={{ tabPress: () => void saveLastMenu('activity') }}
         options={{
           title: 'Activity',
           tabBarIcon: ({ color, focused }) => (

@@ -1,6 +1,6 @@
 export type SplitType = 'EQUAL' | 'EXACT' | 'PERCENTAGE';
 
-export interface ExpenseMember { id: string; name: string; email?: string }
+export interface ExpenseMember { id: string; name: string; email?: string; isGuest?: boolean; memberType?: 'user' | 'guest' }
 export interface ExpenseGroup { _id: string; name: string; baseCurrency?: string; memberCount: number }
 export interface ExpenseGroupDetails {
   baseCurrency?: string;

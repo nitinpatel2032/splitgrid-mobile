@@ -51,6 +51,9 @@ export interface ContractTransactionInput {
   purpose: string;
   category: string;
   paidTo?: string;
+  labourMemberId?: string;
+  expenseKind?: 'labour' | 'other';
+  paymentMethod?: 'cash' | 'upi' | 'bank_transfer' | 'cheque' | 'other';
   notes?: string;
 }
 
@@ -62,6 +65,21 @@ export function useAddContractTransaction(contractId: string) {
       return data.data as { transaction: ContractTransaction };
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['contract', contractId] });
+      queryClient.invalidateQueries({ queryKey: ['contracts'] });
+    },
+  });
+}
+
+export function useUpdateContractTransaction(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ transactionId, input }: { transactionId: string; input: ContractTransactionInput }) => {
+      const { data } = await api.patch(`/contracts/${contractId}/transactions/${transactionId}`, input);
+      return data.data as { transaction: ContractTransaction };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['contract-transactions', contractId] });
       queryClient.invalidateQueries({ queryKey: ['contract', contractId] });
       queryClient.invalidateQueries({ queryKey: ['contracts'] });
     },
@@ -127,4 +145,33 @@ export function useRemoveContractMember(contractId: string) {
     mutationFn: async (memberId: string) => api.delete(`/contracts/${contractId}/members/${memberId}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contract', contractId] }),
   });
+}
+
+export function useDeleteContract(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (confirmation: string) => {
+      const { data } = await api.delete('/contracts/' + contractId, { data: { confirmation } });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['contract', contractId] });
+      queryClient.removeQueries({ queryKey: ['contract-transactions', contractId] });
+      queryClient.invalidateQueries({ queryKey: ['contracts'] });
+    },
+  });
+}
+export function useAddContractLabourMember(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: async (name: string) => (await api.post(`/contracts/${contractId}/labour-members`, { name })).data.data, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contract', contractId] }) });
+}
+
+export function useRenameContractLabourMember(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: async ({ labourMemberId, name }: { labourMemberId: string; name: string }) => (await api.patch(`/contracts/${contractId}/labour-members/${labourMemberId}`, { name })).data.data, onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['contract', contractId] }); queryClient.invalidateQueries({ queryKey: ['contract-transactions', contractId] }); } });
+}
+
+export function useRemoveContractLabourMember(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: async (labourMemberId: string) => api.delete(`/contracts/${contractId}/labour-members/${labourMemberId}`), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['contract', contractId] }); queryClient.invalidateQueries({ queryKey: ['contract-transactions', contractId] }); } });
 }

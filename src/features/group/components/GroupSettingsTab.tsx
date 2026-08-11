@@ -1,16 +1,44 @@
-import React from 'react';
-import { ActivityIndicator, Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { formatDate } from '../../../utils/dateTime';
+import React, { useState } from 'react';
+import { ActivityIndicator, Alert, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { createStyles } from '../screens/[id].styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
+import { exportPresetLabel, type ExportDatePreset } from '../utils/groupExports';
 
 export function GroupSettingsTab({ model }: { model: any }) {
   const { theme } = useAppTheme();
   const styles = useThemedStyles(createStyles);
-  const { resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, groupCurrencySymbol, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen } = model;
+  const [renameGuest, setRenameGuest] = useState<any | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [exportFormat, setExportFormat] = useState<'csv' | 'pdf' | null>(null);
+  const { resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, groupCurrencySymbol, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen } = model;
   return (
     <ScrollView contentContainerStyle={styles.listContent}>
 
+      <Modal visible={exportFormat !== null} transparent animationType="fade" onRequestClose={() => setExportFormat(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.roleModal}>
+            <Text style={styles.roleModalTitle}>Export {exportFormat?.toUpperCase()}</Text>
+            <Text style={styles.roleModalDescription}>Choose the expense period to include.</Text>
+            {(['all', 'month', '30d', '90d'] as ExportDatePreset[]).map((preset) => (
+              <TouchableOpacity
+                key={preset}
+                style={styles.roleOption}
+                onPress={() => {
+                  setExportFormat(null);
+                  if (exportFormat === 'csv') void handleExportCSV(preset);
+                  else void handleExportPDF(preset);
+                }}
+              >
+                <View style={styles.roleOptionTextBlock}><Text style={styles.roleOptionTitle}>{exportPresetLabel(preset)}</Text></View>
+                <Text style={styles.roleSelectedMark}>›</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={styles.roleCancelButton} onPress={() => setExportFormat(null)}><Text style={styles.roleCancelText}>Cancel</Text></TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       {/* Simplify Debts Toggle */}
       <View style={styles.settingsCard}>
         <View style={styles.settingsRow}>
@@ -30,7 +58,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
 
       {/* Export Group Ledger */}
       <View style={[styles.settingsCard, { marginTop: 8 }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export group ledger as CSV" style={styles.exportRow} onPress={handleExportCSV}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export group ledger as CSV" style={styles.exportRow} onPress={() => setExportFormat('csv')}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Export Group Ledger</Text>
             <Text style={styles.settingsSubtitle}>
@@ -42,7 +70,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
 
       {/* Export PDF Balance Sheet */}
       <View style={[styles.settingsCard, { marginTop: 8 }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export group balance sheet as PDF" style={styles.exportRow} onPress={handleExportPDF}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Export group balance sheet as PDF" style={styles.exportRow} onPress={() => setExportFormat('pdf')}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Export PDF Balance Sheet</Text>
             <Text style={styles.settingsSubtitle}>
@@ -155,7 +183,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.memberName}>{item.description}</Text>
                   <Text style={styles.memberEmail}>
-                    {item.frequency} • next {new Date(item.nextRunAt).toLocaleDateString('en-IN')}
+                    {item.frequency} • next {formatDate(item.nextRunAt)}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -182,6 +210,36 @@ export function GroupSettingsTab({ model }: { model: any }) {
         </View>
       )}
 
+      {isAdmin ? (
+        <View style={styles.addMemberCard}>
+          <Text style={styles.addMemberTitle}>Add temporary member</Text>
+          <Text style={styles.settingsSubtitle}>
+            Guests only exist in this group. They can be selected as payer or participant without creating an account.
+          </Text>
+          <View style={styles.addMemberInputRow}>
+            <TextInput
+              style={styles.addMemberInput}
+              placeholder="Name, e.g. Cash guest"
+              placeholderTextColor={theme.textMuted}
+              value={newGuestName}
+              onChangeText={setNewGuestName}
+              onSubmitEditing={handleAddGuest}
+              returnKeyType="done"
+            />
+            <TouchableOpacity
+              style={[styles.addMemberBtn, !newGuestName.trim() && { opacity: 0.45 }]}
+              onPress={handleAddGuest}
+              disabled={!newGuestName.trim() || addGuestMutation.isPending}
+            >
+              {addGuestMutation.isPending ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <Text style={styles.addMemberBtnText}>Add</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
       {/* Members Section */}
       <Text style={styles.sectionTitle}>Members ({mockGroup.members?.length || 0})</Text>
       <View style={styles.membersListContainer}>
@@ -200,23 +258,31 @@ export function GroupSettingsTab({ model }: { model: any }) {
               </View>
               <View style={styles.memberInfo}>
                 <Text style={styles.memberName}>{m.name || 'Pending Invitation'}</Text>
-                <Text style={styles.memberEmail}>{m.email}</Text>
+                <Text style={styles.memberEmail}>{m.isGuest ? 'Temporary member · no account' : m.email}</Text>
               </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.adminBadge}
-              disabled={!isOwner || m.id === currentUser?.id || m.role === 'owner' || updateMemberRoleMutation.isPending}
+              disabled={m.isGuest || !isOwner || m.id === currentUser?.id || m.role === 'owner' || updateMemberRoleMutation.isPending}
               onPress={() => handleChangeRole(m)}
             >
               <Text style={styles.adminBadgeText}>
-                {m.role === 'viewer' ? 'View only' : m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Member'}{isOwner && m.id !== currentUser?.id && m.role !== 'owner' ? ' ›' : ''}
+                {m.isGuest ? 'Guest' : m.role === 'viewer' ? 'View only' : m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Member'}{isOwner && m.id !== currentUser?.id && m.role !== 'owner' ? ' ›' : ''}
               </Text>
             </TouchableOpacity>
-            {isOwner && m.id !== currentUser?.id && (
+            {m.isGuest && isAdmin ? (
+              <TouchableOpacity
+                style={styles.adminBadge}
+                disabled={renameGuestMutation.isPending}
+                onPress={() => { setRenameGuest(m); setRenameValue(m.name || ''); }}
+              >
+                <Text style={styles.adminBadgeText}>Rename</Text>
+              </TouchableOpacity>
+            ) : null}            {(isOwner || (isAdmin && m.isGuest)) && m.id !== currentUser?.id && (
               <TouchableOpacity
                 style={styles.removeMemberButton}
-                disabled={removeMemberMutation.isPending}
-                onPress={() => Alert.alert(
+                disabled={removeMemberMutation.isPending || removeGuestMutation.isPending}
+                onPress={() => m.isGuest ? handleRemoveGuest(m) : Alert.alert(
                   'Remove member?',
                   `${m.name} can only be removed if their group balance is zero.`,
                   [
@@ -429,6 +495,39 @@ export function GroupSettingsTab({ model }: { model: any }) {
           </View>
         )}
       </View>
-    </ScrollView>
+      <Modal visible={!!renameGuest} transparent animationType="fade" onRequestClose={() => !renameGuestMutation.isPending && setRenameGuest(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.roleModal}>
+            <Text style={styles.roleModalTitle}>Rename temporary member</Text>
+            <Text style={styles.roleModalDescription}>The updated name will appear in expenses, balances and settlements.</Text>
+            <TextInput
+              style={styles.confirmationInput}
+              value={renameValue}
+              onChangeText={setRenameValue}
+              placeholder="Temporary member name"
+              placeholderTextColor={theme.textMuted}
+              autoFocus
+              maxLength={80}
+              editable={!renameGuestMutation.isPending}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelButton} disabled={renameGuestMutation.isPending} onPress={() => setRenameGuest(null)}><Text style={styles.modalCancelText}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalDeleteButton, !renameValue.trim() && styles.modalDeleteButtonDisabled]}
+                disabled={!renameValue.trim() || renameGuestMutation.isPending}
+                onPress={() => renameGuestMutation.mutate(
+                  { guestId: String(renameGuest.id), name: renameValue.trim() },
+                  {
+                    onSuccess: () => setRenameGuest(null),
+                    onError: (error: any) => Alert.alert('Could not rename guest', error.response?.data?.error || error.message),
+                  },
+                )}
+              >
+                {renameGuestMutation.isPending ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.modalDeleteText}>Save name</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>    </ScrollView>
   );
 }

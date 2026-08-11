@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/dateTime';
 import React, { useState } from 'react';
 import {
   View,
@@ -93,7 +94,7 @@ export default function ExpenseDetailsScreen() {
     id: expenseData._id,
     description: expenseData.description,
     amount: expenseData.totalAmount,
-    date: expenseData.date ? expenseData.date.split('T')[0] : 'Today',
+    date: expenseData.date ? formatDateTime(expenseData.date) : 'Today',
     payerName: expenseData.payers?.map((p: any) => p.userId?.name || 'Someone').join(', ') || 'Nitin (You)',
     splits: expenseData.participants?.map((p: any) => ({
       userName: p.userId?.name || 'Someone',
@@ -113,7 +114,7 @@ export default function ExpenseDetailsScreen() {
     userId: getEntityId(c.userId),
     userName: c.userId?.name || 'User',
     content: c.text,
-    timestamp: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : 'Just now',
+    timestamp: c.createdAt ? formatDateTime(c.createdAt) : 'Just now',
     reactions: c.reactions || [],
   })) || [
     { id: 'c1', userId: 'mock-u2', userName: 'Aarav Sharma', content: 'Got the keys! Looks great.', timestamp: '2026-07-09 18:30', reactions: [] },

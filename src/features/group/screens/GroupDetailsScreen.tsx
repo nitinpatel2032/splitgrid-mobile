@@ -12,6 +12,9 @@ import {
   useGroupDetails,
   useGroupBalances,
   useAddGroupMember,
+  useAddGroupGuest,
+  useRemoveGroupGuest,
+  useRenameGroupGuest,
   useUpdateGroupSettings,
   useLeaveGroup,
   useDeleteGroup,
@@ -36,7 +39,7 @@ import { useCurrencyConversion } from '../../../hooks/useCurrencyConversion';
 import { api } from '../../../services/api';
 import { EXPENSE_CATEGORY_ICONS } from '../../../constants/expenseCategories';
 import { createStyles } from './[id].styles';
-import { exportGroupCsv, exportGroupPdf } from '../utils/groupExports';
+import { exportGroupCsv, exportGroupPdf, type ExportDatePreset } from '../utils/groupExports';
 import { MemberRoleModal, PermanentDeleteGroupModal } from '../components/GroupModals';
 import { GroupSettingsTab } from '../components/GroupSettingsTab';
 import { GroupExpensesTab } from '../components/GroupExpensesTab';
@@ -55,6 +58,7 @@ export default function GroupDetailsScreen() {
   const groupId = (params.id as string) || 'mock-group-id';
   const [activeTab, setActiveTab] = useState<'expenses' | 'balances' | 'settings'>('expenses');
   const [newMemberEmail, setNewMemberEmail] = useState('');
+  const [newGuestName, setNewGuestName] = useState('');
   const [invitationMessage, setInvitationMessage] = useState('');
   const [expenseSearch, setExpenseSearch] = useState('');
   const [simplifyDebtsEnabled, setSimplifyDebtsEnabled] = useState<boolean | null>(null);
@@ -109,6 +113,9 @@ export default function GroupDetailsScreen() {
   };
   const { data: balanceData } = useGroupBalances(groupId, activeTab === 'balances');
   const addMemberMutation = useAddGroupMember(groupId);
+  const addGuestMutation = useAddGroupGuest(groupId);
+  const removeGuestMutation = useRemoveGroupGuest(groupId);
+  const renameGuestMutation = useRenameGroupGuest(groupId);
   const updateSettingsMutation = useUpdateGroupSettings(groupId);
   const leaveGroupMutation = useLeaveGroup(groupId);
   const deleteGroupMutation = useDeleteGroup(groupId);
@@ -286,6 +293,27 @@ export default function GroupDetailsScreen() {
     });
   };
 
+  const handleAddGuest = () => {
+    const name = newGuestName.trim();
+    if (!name) return;
+    addGuestMutation.mutate(name, {
+      onSuccess: () => setNewGuestName(''),
+      onError: (error: any) => Alert.alert('Could not add guest', error.response?.data?.error || error.message),
+    });
+  };
+
+  const handleRemoveGuest = (guest: any) => {
+    Alert.alert('Remove temporary member?', guest.name + ' can only be removed when their balance is zero.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => removeGuestMutation.mutate(String(guest.id), {
+          onError: (error: any) => Alert.alert('Cannot remove guest', error.response?.data?.error || error.message),
+        }),
+      },
+    ]);
+  };
   const handleToggleSimplifyDebts = (value: boolean) => {
     setSimplifyDebtsEnabled(value);
     updateSettingsMutation.mutate(
@@ -356,9 +384,9 @@ export default function GroupDetailsScreen() {
   const handleChangeRole = (member: any) => {
     setRoleMember(member);
   };
-  const handleExportCSV = () => exportGroupCsv(mockGroup);
+  const handleExportCSV = (preset: ExportDatePreset = 'all') => exportGroupCsv(mockGroup, preset);
 
-  const handleExportPDF = () => exportGroupPdf(mockGroup, mockBalances, groupCurrencySymbol);
+  const handleExportPDF = (preset: ExportDatePreset = 'all') => exportGroupPdf(mockGroup, mockBalances, groupCurrencySymbol, preset);
 
   // Mock data has been relocated to top of component body
 
@@ -449,7 +477,7 @@ export default function GroupDetailsScreen() {
 
   const expensesModel = { expenseSearch, setExpenseSearch, filteredExpenses, renderExpenseItem, loadMoreExpenses, loadingMoreExpenses, group };
   const balancesModel = { mockGroup, formatDisplayMinor, mockBalances, openMemberProfile, handleMemberLongPress, currentUser, sendReminderMutation, settlementPlan, router, groupId, categoryAnalytics, contributorAnalytics };
-  const settingsModel = { resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, groupCurrencySymbol, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen };
+  const settingsModel = { resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, groupCurrencySymbol, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen };
 
 
 

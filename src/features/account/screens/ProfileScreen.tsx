@@ -11,13 +11,16 @@ import {
 } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useAuthStore } from '../../../store/authStore';
+import { useAuthStore, type UserProfile } from '../../../store/authStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../services/api';
+import { saveLastMenu } from '../../../services/navigationMemory';
+import { menuPath, usageModeMenu } from '../../../services/navigationRoutes';
 
 import { createStyles } from './profile.styles';
 import { ProfileAccountInfo } from '../components/ProfileAccountInfo';
-import { ProfileNotificationPreferences } from '../components/ProfileNotificationPreferences';
+import { ProfileNotificationPreferences, type NotificationPreference } from '../components/ProfileNotificationPreferences';
+import { ProfileUsagePreference, type UsageMode } from '../components/ProfileUsagePreference';
 import { ProfileSecurityAndAbout } from '../components/ProfileSecurityAndAbout';
 import { useThemedStyles } from '../../../ui/theme';
 
@@ -93,12 +96,9 @@ export default function ProfileScreen() {
       phone?: string;
       defaultCurrency?: string; 
       upiId?: string | null;
-      notificationPreferences?: {
-        expenseCreated: boolean;
-        settlementLogged: boolean;
-        groupInvites: boolean;
-      };
+      notificationPreferences?: UserProfile['notificationPreferences'];
       defaultSplitMethod?: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment';
+      usageMode?: UsageMode;
     }) => {
       const { data } = await api.put('/users/me', fields);
       return data.data;
@@ -118,12 +118,23 @@ export default function ProfileScreen() {
             upiId: updated.upiId,
             notificationPreferences: updated.notificationPreferences,
             defaultSplitMethod: updated.defaultSplitMethod,
+            usageMode: updated.usageMode || 'everything',
+            platformRole: updated.platformRole,
           },
           accessToken,
           refreshToken
         );
       }
       queryClient.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: async (currentPassword: string) => api.delete('/users/me', { data: { currentPassword, confirmation: 'DELETE' } }),
+    onSuccess: () => {
+      logout();
+      queryClient.clear();
+      router.replace('/(auth)/login');
     },
   });
 
@@ -187,11 +198,15 @@ export default function ProfileScreen() {
     );
   };
 
-  const handleTogglePref = (key: 'expenseCreated' | 'settlementLogged' | 'groupInvites', currentVal: boolean) => {
+  const handleTogglePref = (key: NotificationPreference, currentVal: boolean) => {
     const currentPrefs = user?.notificationPreferences || {
       expenseCreated: true,
       settlementLogged: true,
       groupInvites: true,
+      friendRequests: true,
+      messages: true,
+      contractActivity: true,
+      paymentReminders: true,
     };
     const newPrefs = {
       ...currentPrefs,
@@ -206,6 +221,13 @@ export default function ProfileScreen() {
         },
       }
     );
+  };
+
+  const handleSelectUsageMode = (usageMode: UsageMode) => {
+    updateProfileMutation.mutate({ usageMode }, {
+      onSuccess: () => { const menu = usageModeMenu(usageMode); void saveLastMenu(menu); router.replace(menuPath(menu)); },
+      onError: (err: any) => Alert.alert('Could not update primary use', err.response?.data?.error || 'Please try again.'),
+    });
   };
 
   const handleSelectSplitMethod = (method: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment') => {
@@ -317,8 +339,19 @@ export default function ProfileScreen() {
   const initialLetter = user?.name ? user.name.substring(0, 1).toUpperCase() : 'N';
 
   const accountModel = { user, editingName, setEditingName, nameValue, setNameValue, handleSaveName, updateProfileMutation, editingUsername, setEditingUsername, usernameValue, setUsernameValue, handleSaveUsername, editingPhone, setEditingPhone, phoneValue, setPhoneValue, handleSavePhone, editingCurrency, setEditingCurrency, handleSelectCurrency, currencies: CURRENCIES, editingSplitMethod, setEditingSplitMethod, handleSelectSplitMethod, editingUpi, setEditingUpi, upiValue, setUpiValue, handleSaveUpi };
-  const preferencesModel = { user, handleTogglePref };
-  const securityModel = { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate, handleLogout };
+  const preferencesModel = { user, handleTogglePref, isUpdating: updateProfileMutation.isPending };
+  const handleDeleteAccount = async (currentPassword: string) => {
+    try {
+      await deleteAccountMutation.mutateAsync(currentPassword);
+    } catch (err: any) {
+      const details = err.response?.data?.details;
+      const owned = details ? ' You still own ' + (details.ownedGroups || 0) + ' group(s) and ' + (details.ownedContracts || 0) + ' contract(s).' : '';
+      Alert.alert('Account not deleted', (err.response?.data?.error || 'Failed to delete account') + owned);
+      throw err;
+    }
+  };
+
+  const securityModel = { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate, handleLogout, handleDeleteAccount, deleteAccountMutation };
 
   return (
     <ScrollView style={styles.container}>
@@ -351,8 +384,10 @@ export default function ProfileScreen() {
 
       <ProfileAccountInfo model={accountModel} />
 
+      <ProfileUsagePreference user={user} isUpdating={updateProfileMutation.isPending} onSelect={handleSelectUsageMode} />
       <ProfileNotificationPreferences model={preferencesModel} />
 
+      {user?.platformRole ? <View style={styles.section}><Text style={styles.sectionTitle}>Platform administration</Text><TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/platform-admin')}><View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Open administration</Text><Text style={styles.securityCenterSubtitle}>{user.platformRole} access · users, system totals and audit history</Text></View><Text style={styles.securityCenterArrow}>›</Text></TouchableOpacity></View> : null}
       <ProfileSecurityAndAbout model={securityModel} />
     </ScrollView>
   );

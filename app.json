@@ -18,7 +18,7 @@
   },
   "android": {
     "package": "com.nitinpatel.splitgrid",
-    "versionCode": 12,
+    "versionCode": 13,
     "googleServicesFile": "./google-services.json",
     "icon": "./assets/splitgrid-icon.png"
   },
@@ -38,7 +38,10 @@
       "expo-build-properties",
       {
         "android": {
-          "usesCleartextTraffic": false
+          "usesCleartextTraffic": false,
+          "compileSdkVersion": 36,
+          "targetSdkVersion": 36,
+          "buildToolsVersion": "36.0.0"
         }
       }
     ],
@@ -47,7 +50,7 @@
     [
       "expo-notifications",
       {
-        "color": "#6366F1",
+        "color": "#087F5B",
         "defaultChannel": "messages"
       }
     ]

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { useFriendsList } from '../../../hooks/useFriends';
 import { SUPPORTED_CURRENCIES } from '../../../utils/currency';
 import { createStyles } from './create.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
+import { getRecentGroupFriendIds, rememberGroupFriends } from '../../../services/recentFriends';
 
 const CATEGORIES = ['trip', 'home', 'couple', 'event', 'office', 'personal', 'family', 'friends', 'other'] as const;
 const CATEGORY_ICONS: Record<string, string> = {
@@ -40,11 +41,19 @@ export default function CreateGroupScreen() {
   const [simplifyDebts, setSimplifyDebts] = useState(true);
   const [loading, setLoading] = useState(false);
   const [selectedFriendIds, setSelectedFriendIds] = useState<Set<string>>(new Set());
+  const [friendSearch, setFriendSearch] = useState('');
+  const [recentFriendIds, setRecentFriendIds] = useState<string[]>([]);
+  const [guestName, setGuestName] = useState('');
+  const [guestMembers, setGuestMembers] = useState<string[]>([]);
 
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: friends, isLoading: friendsLoading } = useFriendsList();
   const canSubmit = name.trim().length > 0 && !loading;
+
+  useEffect(() => {
+    void getRecentGroupFriendIds().then(setRecentFriendIds);
+  }, []);
 
   const toggleFriend = (friendId: string) => {
     setSelectedFriendIds((prev) => {
@@ -58,6 +67,16 @@ export default function CreateGroupScreen() {
     });
   };
 
+  const addGuest = () => {
+    const trimmed = guestName.trim();
+    if (!trimmed) return;
+    if (guestMembers.some((item) => item.toLocaleLowerCase() === trimmed.toLocaleLowerCase())) {
+      Alert.alert('Guest already added', 'Use a different name for each temporary member.');
+      return;
+    }
+    setGuestMembers((current) => [...current, trimmed]);
+    setGuestName('');
+  };
   const handleCreateGroup = async () => {
     if (!name.trim()) {
       Alert.alert('Error', 'Please enter a group name');
@@ -71,6 +90,7 @@ export default function CreateGroupScreen() {
         category,
         baseCurrency,
         simplifyDebts,
+        guestMembers,
       });
 
       const newGroupId = res.data?.data?._id;
@@ -80,6 +100,7 @@ export default function CreateGroupScreen() {
         const selectedFriends = (friends || []).filter((f: any) =>
           selectedFriendIds.has(f.id || f._id)
         );
+        await rememberGroupFriends(selectedFriends.map((friend: any) => String(friend.id || friend._id)));
         const inviteResults = await Promise.allSettled(
           selectedFriends.map((f: any) =>
             api.post(`/groups/${newGroupId}/members`, { email: f.email })
@@ -121,6 +142,29 @@ export default function CreateGroupScreen() {
   };
 
   const friendList: any[] = friends || [];
+  const normalizedFriendSearch = friendSearch.trim().toLocaleLowerCase();
+  const matchingFriends = normalizedFriendSearch
+    ? friendList.filter((friend: any) =>
+        [friend.name, friend.email, friend.username]
+          .filter(Boolean)
+          .some((value) => String(value).toLocaleLowerCase().includes(normalizedFriendSearch)),
+      )
+    : friendList;
+  const recentRank = new Map(recentFriendIds.map((id, index) => [id, index]));
+  const filteredFriends = [...matchingFriends].sort((left: any, right: any) => {
+    const leftId = String(left.id || left._id);
+    const rightId = String(right.id || right._id);
+    const selectedDifference = Number(selectedFriendIds.has(rightId)) - Number(selectedFriendIds.has(leftId));
+    if (selectedDifference) return selectedDifference;
+    return (recentRank.get(leftId) ?? 999) - (recentRank.get(rightId) ?? 999);
+  });
+  const visibleFriendIds = filteredFriends.map((friend: any) => String(friend.id || friend._id));
+  const allVisibleSelected = visibleFriendIds.length > 0 && visibleFriendIds.every((id) => selectedFriendIds.has(id));
+  const toggleAllVisible = () => setSelectedFriendIds((current) => {
+    const next = new Set(current);
+    visibleFriendIds.forEach((id) => allVisibleSelected ? next.delete(id) : next.add(id));
+    return next;
+  });
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={80}>
@@ -179,6 +223,50 @@ export default function CreateGroupScreen() {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.friendsCard}>
+        <View style={styles.friendsHeader}>
+          <Text style={styles.friendsTitle}>Temporary members</Text>
+          {guestMembers.length > 0 ? (
+            <View style={styles.selectedBadge}>
+              <Text style={styles.selectedBadgeText}>{guestMembers.length} added</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.friendsSubtitle}>
+          Add people who do not have a SplitGrid account. They can pay and join splits, but cannot sign in.
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TextInput
+            style={[styles.input, { flex: 1, marginBottom: 0 }]}
+            placeholder="Temporary member name"
+            placeholderTextColor={theme.textMuted}
+            value={guestName}
+            onChangeText={setGuestName}
+            onSubmitEditing={addGuest}
+            returnKeyType="done"
+          />
+          <TouchableOpacity
+            style={[styles.pickerButton, styles.pickerButtonActive, { minHeight: 48, justifyContent: 'center' }]}
+            disabled={!guestName.trim()}
+            onPress={addGuest}
+          >
+            <Text style={styles.pickerTextActive}>Add</Text>
+          </TouchableOpacity>
+        </View>
+        {guestMembers.length > 0 ? (
+          <View style={[styles.pickerRow, { marginTop: 12, marginBottom: 0 }]}>
+            {guestMembers.map((guest) => (
+              <TouchableOpacity
+                key={guest}
+                style={[styles.pickerButton, styles.pickerButtonActive]}
+                onPress={() => setGuestMembers((current) => current.filter((item) => item !== guest))}
+              >
+                <Text style={styles.pickerTextActive}>{guest} ×</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
+      </View>
       {/* Invite Friends Section */}
       <View style={styles.friendsCard}>
         <View style={styles.friendsHeader}>
@@ -193,45 +281,80 @@ export default function CreateGroupScreen() {
           Select friends to invite — they'll receive a group invitation to accept.
         </Text>
 
+        {!friendsLoading && friendList.length > 0 ? (
+          <View style={styles.friendSearchBox}>
+            <Text style={styles.friendSearchIcon}>⌕</Text>
+            <TextInput
+              style={styles.friendSearchInput}
+              value={friendSearch}
+              onChangeText={setFriendSearch}
+              placeholder="Search by name, email, or username"
+              placeholderTextColor={theme.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {friendSearch.length > 0 ? (
+              <TouchableOpacity onPress={() => setFriendSearch('')} accessibilityLabel="Clear friend search">
+                <Text style={styles.friendSearchClear}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
+        {!friendsLoading && filteredFriends.length > 0 ? (
+          <View style={styles.friendSelectionTools}>
+            <Text style={styles.friendSelectionSummary}>
+              {normalizedFriendSearch ? `${filteredFriends.length} result${filteredFriends.length === 1 ? '' : 's'}` : 'Selected and recent friends appear first'}
+            </Text>
+            <TouchableOpacity onPress={toggleAllVisible} accessibilityRole="button">
+              <Text style={styles.friendSelectionAction}>{allVisibleSelected ? 'Clear visible' : 'Select visible'}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
         {friendsLoading ? (
           <ActivityIndicator color={theme.accent} size="small" style={{ marginVertical: 16 }} />
         ) : friendList.length === 0 ? (
           <View style={styles.emptyFriends}>
-            <Text style={styles.emptyFriendsText}>
-              No friends yet. Add friends via the Friends tab to invite them quickly.
-            </Text>
+            <Text style={styles.emptyFriendsText}>No friends yet. Add friends via the Friends tab to invite them quickly.</Text>
+          </View>
+        ) : filteredFriends.length === 0 ? (
+          <View style={styles.emptyFriends}>
+            <Text style={styles.emptyFriendsText}>No friends match “{friendSearch.trim()}”.</Text>
           </View>
         ) : (
-          friendList.map((friend: any) => {
-            const friendId = friend.id || friend._id;
-            const isSelected = selectedFriendIds.has(friendId);
-            const initials = (friend.name || friend.email || 'U').substring(0, 2).toUpperCase();
-
-            return (
-              <TouchableOpacity
-                key={friendId}
-                style={[styles.friendRow, isSelected && styles.friendRowSelected]}
-                onPress={() => toggleFriend(friendId)}
-                activeOpacity={0.7}
-              >
-                {/* Avatar */}
-                <View style={[styles.friendAvatar, isSelected && styles.friendAvatarSelected]}>
-                  <Text style={styles.friendAvatarText}>{initials}</Text>
-                </View>
-
-                {/* Info */}
-                <View style={styles.friendInfo}>
-                  <Text style={styles.friendName}>{friend.name || 'Unknown'}</Text>
-                  <Text style={styles.friendEmail}>{friend.email}</Text>
-                </View>
-
-                {/* Checkbox */}
-                <View style={[styles.checkCircle, isSelected && styles.checkCircleSelected]}>
-                  {isSelected && <Text style={styles.checkCircleTick}>✓</Text>}
-                </View>
-              </TouchableOpacity>
-            );
-          })
+          <ScrollView
+            style={styles.friendListViewport}
+            contentContainerStyle={styles.friendListContent}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={filteredFriends.length > 5}
+          >
+            {filteredFriends.map((friend: any) => {
+              const friendId = friend.id || friend._id;
+              const isSelected = selectedFriendIds.has(friendId);
+              const initials = (friend.name || friend.email || 'U').substring(0, 2).toUpperCase();
+              return (
+                <TouchableOpacity
+                  key={friendId}
+                  style={[styles.friendRow, isSelected && styles.friendRowSelected]}
+                  onPress={() => toggleFriend(friendId)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.friendAvatar, isSelected && styles.friendAvatarSelected]}>
+                    <Text style={styles.friendAvatarText}>{initials}</Text>
+                  </View>
+                  <View style={styles.friendInfo}>
+                    <Text style={styles.friendName}>{friend.name || 'Unknown'}</Text>
+                    <Text style={styles.friendEmail} numberOfLines={1}>{friend.email || friend.username}</Text>
+                  </View>
+                  <View style={[styles.checkCircle, isSelected && styles.checkCircleSelected]}>
+                    {isSelected && <Text style={styles.checkCircleTick}>✓</Text>}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         )}
       </View>
 

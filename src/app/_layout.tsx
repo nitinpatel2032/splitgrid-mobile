@@ -3,14 +3,13 @@ import { ActivityIndicator, AppState, StyleSheet, Text, TouchableOpacity, View }
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { useWebSockets } from '../hooks/useWebSockets';
 import { AppThemeProvider, useAppTheme, useThemedStyles } from '../ui/theme';
 import { getQueuedExpenses, syncQueuedExpenses } from '../services/offlineExpenseQueue';
 import { useAuthStore } from '../store/authStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import * as Notifications from 'expo-notifications';
-import { registerPushNotifications } from '../services/pushNotifications';
 import { authenticateAppUnlock, isBiometricLockEnabled } from '../services/biometricLock';
 import { createStyles } from '../ui/styles/appLayout.styles';
 
@@ -97,7 +96,7 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
     };
   }, [sync]);
 
-  const handleNotificationResponse = useCallback((response: Notifications.NotificationResponse) => {
+  const handleNotificationResponse = useCallback((response: any) => {
     const identifier = response.notification.request.identifier;
     if (handledNotificationId.current === identifier) return;
     handledNotificationId.current = identifier;
@@ -106,6 +105,8 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
       router.push({ pathname: '/(friend)/chat', params: { id: String(data.friendId), name: String(data.friendName || 'Friend') } });
     } else if (data?.type === 'expense' && data.expenseId) {
       router.push(`/(expense)/${String(data.expenseId)}`);
+    } else if (data?.type === 'contract' && data.contractId) {
+      router.push({ pathname: '/(contract)/[id]', params: { id: String(data.contractId) } });
     } else if (data?.type === 'friend_request') {
       router.push('/(tabs)/friends');
     } else if (data?.type === 'friend_request_accepted' && data.friendId) {
@@ -122,19 +123,28 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-    const register = () => void registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
-    register();
-    const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') register();
-    });
-    const subscription = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response) handleNotificationResponse(response);
-    }).catch((error) => console.warn('Unable to read launch notification:', error));
+    if (!isAuthenticated || Constants.appOwnership === 'expo') return;
+    let active = true;
+    let notificationSubscription: { remove: () => void } | undefined;
+    let appStateSubscription: { remove: () => void } | undefined;
+
+    void Promise.all([import('expo-notifications'), import('../services/pushNotifications')]).then(([Notifications, push]) => {
+      if (!active) return;
+      const register = () => void push.registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
+      register();
+      appStateSubscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') register();
+      });
+      notificationSubscription = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+      void Notifications.getLastNotificationResponseAsync().then((response) => {
+        if (response) handleNotificationResponse(response);
+      }).catch((error) => console.warn('Unable to read launch notification:', error));
+    }).catch((error) => console.warn('Push notifications unavailable:', error));
+
     return () => {
-      subscription.remove();
-      appStateSubscription.remove();
+      active = false;
+      notificationSubscription?.remove();
+      appStateSubscription?.remove();
     };
   }, [isAuthenticated, handleNotificationResponse]);
 
@@ -190,6 +200,8 @@ function ThemedRootLayout() {
           <Stack.Screen name="(auth)/forgot-password" options={{ title: 'Forgot Password', headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{ title: 'My Profile', presentation: 'modal' }} />
+          <Stack.Screen name="terms" options={{ title: 'Terms & Conditions' }} />
+          <Stack.Screen name="privacy-policy" options={{ title: 'Privacy Policy' }} />
           <Stack.Screen name="(group)/[id]" options={{ title: 'Group Details' }} />
           <Stack.Screen name="(group)/create" options={{ title: 'Create Group', presentation: 'modal' }} />
           <Stack.Screen name="(group)/report" options={{ headerShown: false }} />
@@ -205,6 +217,7 @@ function ThemedRootLayout() {
           <Stack.Screen name="bill-splitter" options={{ title: 'Quick Split' }} />
           <Stack.Screen name="search" options={{ headerShown: false }} />
           <Stack.Screen name="security-center" options={{ headerShown: false }} />
+          <Stack.Screen name="platform-admin" options={{ title: 'Platform Administration' }} />
           <Stack.Screen name="(friend)/chat" options={{ title: 'Chat' }} />
         </Stack>
       </AppWrapper>

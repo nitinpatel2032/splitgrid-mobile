@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/authStore';
 import * as ImagePicker from 'expo-image-picker';
 import { currencySymbol } from '../../../utils/currency';
+import { formatDate, formatTime, parseDateTimeInput } from '../../../utils/dateTime';
 
 import { enqueueExpense, makeClientRequestId } from '../../../services/offlineExpenseQueue';
 import { EXPENSE_CATEGORIES } from '../../../constants/expenseCategories';
@@ -45,6 +46,7 @@ export default function AddExpenseScreen() {
   const [splitType, setSplitType] = useState<SplitType>('EQUAL');
   const [loading, setLoading] = useState(false);
   const [date, setDate] = useState<Date>(new Date());
+  const [time, setTime] = useState(formatTime(new Date()));
   const [clientRequestId] = useState(() => makeClientRequestId());
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -87,12 +89,14 @@ export default function AddExpenseScreen() {
     : splitType === 'EXACT'
       ? amountMinorForValidation > 0 && exactTotalMinor === amountMinorForValidation
       : Math.abs(percentageTotal - 100) <= 0.01;
+  const selectedDateTime = parseDateTimeInput(formatDate(date), time);
   const formIsLocked = Boolean(groupDetails?.isClosed || groupDetails?.currentUserRole === 'viewer');
   const canSubmit = Boolean(selectedGroupId)
     && description.trim().length > 0
     && amountMinorForValidation > 0
     && Boolean(payerId)
     && splitIsValid
+    && Boolean(selectedDateTime)
     && !formIsLocked
     && !uploadingReceipt
     && !scanningReceipt
@@ -145,6 +149,7 @@ export default function AddExpenseScreen() {
       if (expenseToEdit.date) {
         const parsedDate = new Date(expenseToEdit.date);
         setDate(parsedDate);
+        setTime(formatTime(parsedDate));
         setCalendarMonth(parsedDate);
       }
       
@@ -232,7 +237,9 @@ export default function AddExpenseScreen() {
         && (scan.amountConfidence ?? 0) >= 0.7;
       if (amountIsReliable) setAmountStr(scan.amount.toFixed(2));
       if (scan.category && scan.category !== 'other') setCategory(scan.category);
-      setDate(new Date());
+      const scannedAt = new Date();
+      setDate(scannedAt);
+      setTime(formatTime(scannedAt));
       setScanningReceipt(false);
 
       const detectedAmount = typeof scan.amount === 'number' && scan.amount > 0
@@ -362,7 +369,7 @@ export default function AddExpenseScreen() {
         description: description.trim(),
         totalAmount: amountMinor,
         currency: selectedCurrency,
-        date: date.toISOString(),
+        date: selectedDateTime!.toISOString(),
         category: category,
         splitMethod: splitType.toLowerCase(),
         payers: [{ userId: finalPayerId, amountPaid: amountMinor }],
@@ -537,7 +544,7 @@ export default function AddExpenseScreen() {
         <View style={styles.dateRow}>
           <TouchableOpacity style={styles.dateSelector} onPress={() => setShowCalendar(true)}>
             <Text style={styles.dateText}>
-              {date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+              {formatDate(date)}
             </Text>
             <Text style={styles.calendarIcon}>📅</Text>
           </TouchableOpacity>
@@ -558,6 +565,9 @@ export default function AddExpenseScreen() {
             )}
           </TouchableOpacity>
         </View>
+
+        <Text style={styles.label}>Time (HH:MM)</Text>
+        <TextInput style={styles.input} value={time} onChangeText={(value) => setTime(value.replace(/[^0-9:]/g, '').slice(0, 5))} placeholder="HH:MM" placeholderTextColor={theme.textMuted} keyboardType="numbers-and-punctuation" maxLength={5} />
 
         <ExpenseFormModals model={modalsModel} />
 

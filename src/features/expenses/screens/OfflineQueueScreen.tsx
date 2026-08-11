@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/dateTime';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -45,7 +46,7 @@ export default function OfflineQueueScreen() {
           <View style={[styles.item, item.needsReview && styles.reviewItem]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.itemTitle}>{item.payload.description || 'Expense'}</Text>
-              <Text style={styles.itemMeta}>{item.payload.currency} {((item.payload.totalAmount || 0) / 100).toFixed(2)} • queued {new Date(item.queuedAt).toLocaleString('en-IN')}</Text>
+              <Text style={styles.itemMeta}>{item.payload.currency} {((item.payload.totalAmount || 0) / 100).toFixed(2)} • queued {formatDateTime(item.queuedAt)}</Text>
               {item.lastError && <Text style={styles.error}>{item.lastError}</Text>}
             </View>
             {item.needsReview && (

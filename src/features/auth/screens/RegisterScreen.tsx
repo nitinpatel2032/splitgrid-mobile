@@ -29,6 +29,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
 
   const router = useRouter();
   const normalizedEmail = email.trim().toLowerCase();
@@ -39,6 +40,7 @@ export default function RegisterScreen() {
     && !loading;
 
   const handleRegister = async () => {
+    if (!acceptedLegal) { Alert.alert('Agreement required', 'Please accept the Terms & Conditions and Privacy Policy.'); return; }
     if (!name.trim() || !username.trim() || !email.trim() || !password.trim()) {
       Alert.alert('Error', 'Please fill in all required fields');
       return;
@@ -56,6 +58,7 @@ export default function RegisterScreen() {
         email: normalizedEmail,
         password,
         phone: phone.trim() || undefined,
+        acceptTerms: true,
       });
       Alert.alert('Registration Successful', 'Verification code sent to your email.');
       router.push({ pathname: '/(auth)/verify-email', params: { email: normalizedEmail } });
@@ -127,6 +130,12 @@ export default function RegisterScreen() {
           onChangeText={setPhone}
         />
 
+        <View style={styles.legalRow}>
+          <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: acceptedLegal }} style={[styles.legalCheckbox, acceptedLegal && styles.legalCheckboxChecked]} onPress={() => setAcceptedLegal((value) => !value)}>
+            {acceptedLegal ? <Text style={styles.legalCheck}>✓</Text> : null}
+          </TouchableOpacity>
+          <Text style={styles.legalText}>I agree to the <Text style={styles.legalLink} onPress={() => router.push('/terms')}>Terms & Conditions</Text> and <Text style={styles.legalLink} onPress={() => router.push('/privacy-policy')}>Privacy Policy</Text>.</Text>
+        </View>
         <TouchableOpacity style={[styles.button, !canSubmit && styles.buttonDisabled]} onPress={handleRegister} disabled={!canSubmit}>
           {loading ? (
             <ActivityIndicator color={theme.white} />

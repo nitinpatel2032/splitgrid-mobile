@@ -65,7 +65,9 @@ export function ExpenseFormModals({ model }: { model: ExpenseFormModalsModel }) 
                         isToday && !isSelected && styles.dayBoxToday,
                       ]}
                       onPress={() => {
-                        setDate(day);
+                        const selected = new Date(day);
+                        selected.setHours(date.getHours(), date.getMinutes(), 0, 0);
+                        setDate(selected);
                         setShowCalendar(false);
                       }}
                     >

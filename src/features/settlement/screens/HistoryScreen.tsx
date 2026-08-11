@@ -12,6 +12,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useDeleteSettlement, useSettlementHistory } from '../../../hooks/useExpenses';
 import { useAuthStore } from '../../../store/authStore';
 import { currencySymbol } from '../../../utils/currency';
+import { formatDate } from '../../../utils/dateTime';
 
 import { createStyles } from './history.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
@@ -43,11 +44,7 @@ export default function SettlementHistoryScreen() {
   const renderItem = ({ item }: any) => {
     const isISent = item.sender.email === currentUser?.email || item.sender.id === currentUser?.id;
     const counterparty = isISent ? item.receiver : item.sender;
-    const formattedDate = new Date(item.date).toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    const formattedDate = formatDate(item.date);
 
     return (
       <View style={styles.card}>

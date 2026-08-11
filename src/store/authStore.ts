@@ -18,8 +18,14 @@ export interface UserProfile {
     expenseCreated: boolean;
     settlementLogged: boolean;
     groupInvites: boolean;
+    friendRequests: boolean;
+    messages: boolean;
+    contractActivity: boolean;
+    paymentReminders: boolean;
   };
   defaultSplitMethod?: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment';
+  usageMode?: 'group_expenses' | 'personal_spending' | 'contractor' | 'quick_split' | 'everything';
+  platformRole?: 'owner' | 'support' | 'analyst';
 }
 
 type StoredSession = {

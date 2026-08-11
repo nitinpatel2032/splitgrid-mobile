@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from '../../../utils/dateTime';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -20,7 +21,7 @@ const dayLabel = (value: string) => {
   const date = new Date(value); const today = new Date(); const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
   if (date.toDateString() === today.toDateString()) return 'Today';
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+  return formatDate(date);
 };
 
 export default function FriendChatScreen() {
@@ -142,7 +143,7 @@ export default function FriendChatScreen() {
             <View style={[styles.bubble, mine ? styles.myBubble : styles.theirBubble, item.pending && styles.pendingBubble]}>
               {reply && <View style={styles.replyQuote}><Text style={styles.replyName}>{reply.senderId === currentUserId ? 'You' : friendName}</Text><Text style={styles.replyText} numberOfLines={1}>{reply.deletedAt ? 'Message deleted' : reply.text}</Text></View>}
               <Text style={[styles.messageText, mine && styles.myMessageText, item.deletedAt && styles.deletedText, item.deletedAt && mine && styles.myDeletedText]}>{item.deletedAt ? 'Message deleted' : item.text}</Text>
-              <Text style={[styles.timeText, mine && styles.myTimeText]}>{item.editedAt ? 'edited · ' : ''}{item.pending ? 'sending · ' : ''}{new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+              <Text style={[styles.timeText, mine && styles.myTimeText]}>{item.editedAt ? 'edited · ' : ''}{item.pending ? 'sending · ' : ''}{formatTime(item.createdAt)}</Text>
             </View>
           </TouchableOpacity></>; }} ListEmptyComponent={<Text style={styles.emptyText}>{normalizedSearch.length >= 2 ? 'No messages match your search.' : `No messages yet. Say hello to ${friendName}.`}</Text>} />}
     {(replyingTo || editing) && <View style={styles.modeBar}><View style={{ flex: 1 }}><Text style={styles.modeTitle}>{editing ? 'Editing message' : `Replying to ${replyingTo?.senderId === currentUserId ? 'yourself' : friendName}`}</Text><Text style={styles.modeText} numberOfLines={1}>{editing?.text || replyingTo?.text}</Text></View><TouchableOpacity onPress={() => { setReplyingTo(null); setEditing(null); setText(''); }}><Text style={styles.close}>×</Text></TouchableOpacity></View>}

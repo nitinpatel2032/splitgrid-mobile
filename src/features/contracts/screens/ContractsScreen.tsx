@@ -1,5 +1,5 @@
-import React from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { PageHeader } from '../../../ui/PageHeader';
@@ -17,6 +17,13 @@ export default function ContractsScreen() {
   const styles = useThemedStyles(createStyles);
   const { data = [], isLoading, isError, isRefetching, refetch } = useContracts();
   const create = () => router.push('/(contract)/create');
+  const [statusFilter, setStatusFilter] = useState<'all' | Contract['status']>('all');
+  const [search, setSearch] = useState('');
+  const filteredContracts = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return data.filter((contract) => (statusFilter === 'all' || contract.status === statusFilter)
+      && (!query || [contract.name, contract.clientName, contract.reference].filter(Boolean).some((value) => String(value).toLocaleLowerCase().includes(query))));
+  }, [data, statusFilter, search]);
 
   const renderItem = ({ item }: { item: Contract }) => {
     const utilization = Math.max(0, Math.min(item.summary.utilizationPercent, 100));
@@ -47,7 +54,7 @@ export default function ContractsScreen() {
       <PageHeader title="Contracts" subtitle="Track project money and team spending" right={<TouchableOpacity accessibilityRole="button" accessibilityLabel="Create contract" style={styles.addButton} onPress={create}><Text style={styles.addButtonText}>New</Text></TouchableOpacity>} />
       {isLoading ? <View style={styles.center}><ActivityIndicator size="large" color={theme.primary} /><Text style={styles.loadingText}>Loading contracts…</Text></View>
         : isError ? <View style={styles.center}><Text style={styles.errorTitle}>Could not load contracts</Text><Text style={styles.errorText}>Check your connection and try again.</Text><TouchableOpacity style={styles.retry} onPress={() => refetch()}><Text style={styles.retryText}>Try again</Text></TouchableOpacity></View>
-          : <FlatList data={data} keyExtractor={(item) => item._id} renderItem={renderItem} contentContainerStyle={data.length ? styles.list : undefined} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.primary} />} ListEmptyComponent={<View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name="briefcase-outline" size={28} color={theme.primary} /></View><Text style={styles.emptyTitle}>No contracts yet</Text><Text style={styles.emptyText}>Create a contract to track its budget, payments received, spending, people, and purpose.</Text><TouchableOpacity style={styles.emptyButton} onPress={create}><Text style={styles.emptyButtonText}>Create first contract</Text></TouchableOpacity></View>} />}
+          : <FlatList data={filteredContracts} keyExtractor={(item) => item._id} renderItem={renderItem} contentContainerStyle={filteredContracts.length ? styles.list : undefined} ListHeaderComponent={<View style={styles.filterPanel}><View style={styles.searchBox}><Ionicons name="search" size={17} color={theme.textMuted} /><TextInput style={styles.searchInput} value={search} onChangeText={setSearch} placeholder="Search contract, client, or reference" placeholderTextColor={theme.textMuted} /></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>{(['all', 'draft', 'active', 'on_hold', 'completed'] as const).map((status) => <TouchableOpacity key={status} style={[styles.filterChip, statusFilter === status && styles.filterChipActive]} onPress={() => setStatusFilter(status)}><Text style={[styles.filterChipText, statusFilter === status && styles.filterChipTextActive]}>{status === 'all' ? 'All statuses' : status.replace('_', ' ')}</Text></TouchableOpacity>)}</ScrollView></View>}refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.primary} />} ListEmptyComponent={<View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name="briefcase-outline" size={28} color={theme.primary} /></View><Text style={styles.emptyTitle}>No contracts yet</Text><Text style={styles.emptyText}>Create a contract to track its budget, payments received, spending, people, and purpose.</Text><TouchableOpacity style={styles.emptyButton} onPress={create}><Text style={styles.emptyButtonText}>Create first contract</Text></TouchableOpacity></View>} />}
     </View>
   );
 }

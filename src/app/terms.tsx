@@ -1,0 +1,1 @@
+export { TermsScreen as default } from '../features/account/screens/LegalDocumentScreen';

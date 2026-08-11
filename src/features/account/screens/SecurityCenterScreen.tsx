@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/dateTime';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -110,7 +111,7 @@ export default function SecurityCenterScreen() {
                   <Text style={styles.deviceTitle}>{readableDevice(item.deviceInfo)}</Text>
                   {item.isCurrent && <View style={styles.currentBadge}><Text style={styles.currentText}>THIS DEVICE</Text></View>}
                 </View>
-                <Text style={styles.meta}>Signed in {new Date(item.createdAt).toLocaleString('en-IN')}</Text>
+                <Text style={styles.meta}>Signed in {formatDateTime(item.createdAt)}</Text>
                 {item.ipAddress && <Text style={styles.meta}>IP {item.ipAddress}</Text>}
               </View>
               <TouchableOpacity

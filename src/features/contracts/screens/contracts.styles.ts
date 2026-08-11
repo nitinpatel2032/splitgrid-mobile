@@ -3,6 +3,14 @@ import { surfaceShadow, type Theme } from '../../../ui/theme';
 
 export const createStyles = (theme: Theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.background },
+  filterPanel: { marginBottom: 12 },
+  searchBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, marginBottom: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card },
+  searchInput: { flex: 1, minHeight: 42, color: theme.text, fontSize: 13 },
+  filterRow: { gap: 7 },
+  filterChip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card },
+  filterChipActive: { borderColor: theme.primary, backgroundColor: theme.primary },
+  filterChipText: { color: theme.textMuted, fontSize: 10, fontWeight: '800', textTransform: 'capitalize' },
+  filterChipTextActive: { color: theme.white },
   list: { width: '100%', maxWidth: 820, alignSelf: 'center', padding: 16, paddingBottom: 34 },
   card: { padding: 16, marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card, ...surfaceShadow(theme) },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },

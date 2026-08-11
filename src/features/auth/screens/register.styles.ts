@@ -67,6 +67,12 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     fontSize: 16,
     marginBottom: 16,
   },
+  legalRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 4, marginBottom: 4 },
+  legalCheckbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: THEME.border, alignItems: 'center', justifyContent: 'center', marginRight: 9, marginTop: 1 },
+  legalCheckboxChecked: { backgroundColor: THEME.primary, borderColor: THEME.primary },
+  legalCheck: { color: '#ffffff', fontWeight: '900', fontSize: 13 },
+  legalText: { flex: 1, color: THEME.textMuted, fontSize: 12, lineHeight: 18 },
+  legalLink: { color: THEME.primary, fontWeight: '800' },
   button: {
     minHeight: 48,
     justifyContent: 'center',
