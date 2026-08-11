@@ -5,7 +5,7 @@ import { api } from '../../../services/api';
 import { PageHeader } from '../../../ui/PageHeader';
 
 import { useCurrencyConversion } from '../../../hooks/useCurrencyConversion';
-import { EXPENSE_CATEGORY_LABELS } from '../../../constants/expenseCategories';
+import { expenseCategoryDisplay } from '../../../constants/expenseCategories';
 import { createStyles } from './analytics.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 
@@ -120,7 +120,7 @@ export default function AnalyticsScreen() {
       <Text style={styles.insightsHeading}>Quick insights</Text>
       <View style={styles.insightGrid}>
         <View style={styles.insightCard}><Text style={styles.insightLabel}>THIS MONTH</Text><Text style={styles.insightValue}>{currentInsightTotal === null ? 'Rates unavailable' : money(currentInsightTotal)}</Text><Text style={[styles.insightMeta, insightChange !== null && { color: insightChange > 0 ? theme.warning : theme.success }]}>{insightChange === null ? 'No prior comparison' : `${insightChange > 0 ? '+' : ''}${insightChange.toFixed(0)}% vs last month`}</Text></View>
-        <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP CATEGORY</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightCategory ? (EXPENSE_CATEGORY_LABELS[topInsightCategory.category] || topInsightCategory.category) : 'No spending'}</Text><Text style={styles.insightMeta}>{topInsightCategory ? money(topInsightCategory.total) : 'This month'}</Text></View>
+        <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP CATEGORY</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightCategory ? expenseCategoryDisplay(topInsightCategory.category) : 'No spending'}</Text><Text style={styles.insightMeta}>{topInsightCategory ? money(topInsightCategory.total) : 'This month'}</Text></View>
         <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP PAYER</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightPerson?.name || 'No payments'}</Text><Text style={styles.insightMeta}>{topInsightPerson ? money(topInsightPerson.total) : 'This month'}</Text></View>
         <View style={styles.insightCard}><Text style={styles.insightLabel}>LARGEST OPEN BALANCE</Text><Text style={styles.insightValue} numberOfLines={1}>{largestBalanceGroup?.name || 'All settled'}</Text><Text style={styles.insightMeta}>{largestBalanceGroup ? money(Math.abs(largestBalanceGroup.convertedBalance)) : 'No unpaid balance'}</Text></View>
         <View style={[styles.insightCard, styles.wideInsight]}><Text style={styles.insightLabel}>CONTRACT CASH POSITION</Text><Text style={[styles.insightValue, { color: contractCashPosition >= 0 ? theme.success : theme.warning }]}>{money(Math.abs(contractCashPosition))}</Text><Text style={styles.insightMeta}>{contractCashPosition >= 0 ? 'Received minus spending' : 'Spending exceeds receipts'} · {contracts.length} contract{contracts.length === 1 ? '' : 's'}</Text></View>
@@ -166,7 +166,7 @@ export default function AnalyticsScreen() {
             {categories.map((item) => (
               <View key={item.category} style={styles.categoryRow}>
                 <View style={styles.categoryHeader}>
-                  <Text style={styles.categoryName}>{EXPENSE_CATEGORY_LABELS[item.category] ?? item.category}</Text>
+                  <Text style={styles.categoryName}>{expenseCategoryDisplay(item.category)}</Text>
                   <Text style={styles.categoryAmount}>{money(item.amount)} · {item.percentage.toFixed(0)}%</Text>
                 </View>
                 <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.min(item.percentage, 100)}%` }]} /></View>

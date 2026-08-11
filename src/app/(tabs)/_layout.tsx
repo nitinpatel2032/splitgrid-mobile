@@ -48,6 +48,8 @@ export default function TabLayout() {
     refetchInterval: 30_000,
   });
   const unreadCount = unreadData?.count || 0;
+  const showGroups = usageMode === 'everything' || usageMode === 'group_expenses';
+  const showContracts = usageMode === 'everything' || usageMode === 'contractor';
 
   return (
     <Tabs
@@ -73,13 +75,38 @@ export default function TabLayout() {
         tabBarItemStyle: { paddingVertical: 2 },
       }}
     >
-      {usageMode === 'personal_spending' ? <Tabs.Screen name="analytics" listeners={{ tabPress: () => void saveLastMenu('analytics') }} options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={21} /> }} /> : null}
-      {usageMode === 'contractor' ? <Tabs.Screen name="contracts" listeners={{ tabPress: () => void saveLastMenu('contracts') }} options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} /> }} /> : null}
-      {usageMode !== 'personal_spending' && usageMode !== 'contractor' ? <Tabs.Screen name="dashboard" listeners={{ tabPress: () => void saveLastMenu('dashboard') }} options={{ title: usageMode === 'group_expenses' ? 'Home' : 'Groups', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} color={color} size={21} /> }} /> : null}
-      {usageMode === 'personal_spending' || usageMode === 'contractor' ? <Tabs.Screen name="dashboard" listeners={{ tabPress: () => void saveLastMenu('dashboard') }} options={{ title: 'Groups', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} color={color} size={21} /> }} /> : null}
-      <Tabs.Screen name="friends" listeners={{ tabPress: () => void saveLastMenu('friends') }} options={{ title: 'Friends', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'person' : 'person-outline'} color={color} size={21} /> }} />
-      {usageMode !== 'personal_spending' ? <Tabs.Screen name="analytics" listeners={{ tabPress: () => void saveLastMenu('analytics') }} options={{ title: 'Spending', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={21} /> }} /> : null}
-      {usageMode !== 'contractor' ? <Tabs.Screen name="contracts" listeners={{ tabPress: () => void saveLastMenu('contracts') }} options={{ title: 'Contracts', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} /> }} /> : null}      <Tabs.Screen
+      <Tabs.Screen
+        name="dashboard"
+        listeners={{ tabPress: () => void saveLastMenu('dashboard') }}
+        options={{
+          href: showGroups ? undefined : null,
+          title: usageMode === 'group_expenses' ? 'Home' : 'Groups',
+          tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} color={color} size={21} />,
+        }}
+      />
+      <Tabs.Screen
+        name="friends"
+        listeners={{ tabPress: () => void saveLastMenu('friends') }}
+        options={{ title: 'Friends', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'person' : 'person-outline'} color={color} size={21} /> }}
+      />
+      <Tabs.Screen
+        name="analytics"
+        listeners={{ tabPress: () => void saveLastMenu('analytics') }}
+        options={{
+          title: usageMode === 'personal_spending' ? 'Home' : 'Spending',
+          tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={21} />,
+        }}
+      />
+      <Tabs.Screen
+        name="contracts"
+        listeners={{ tabPress: () => void saveLastMenu('contracts') }}
+        options={{
+          href: showContracts ? undefined : null,
+          title: usageMode === 'contractor' ? 'Home' : 'Contracts',
+          tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} />,
+        }}
+      />
+      <Tabs.Screen
         name="activity"
         listeners={{ tabPress: () => void saveLastMenu('activity') }}
         options={{

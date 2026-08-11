@@ -15,6 +15,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   chipText: { color: THEME.textMuted, fontSize: 11, fontWeight: '700' },
   chipTextActive: { color: '#FFFFFF' },
   list: { paddingHorizontal: 14, paddingBottom: 30 },
+  recentTitle: { color: THEME.textMuted, fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
   result: { flexDirection: 'row', alignItems: 'center', minHeight: 64, padding: 12, marginBottom: 9, borderRadius: 14, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card, ...surfaceShadow(THEME) },
   typeIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: THEME.primarySoft },
   typeIconText: { color: THEME.primary, fontWeight: '900' },

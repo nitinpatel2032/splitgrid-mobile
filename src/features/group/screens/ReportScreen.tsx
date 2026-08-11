@@ -7,6 +7,7 @@ import { currencySymbol } from '../../../utils/currency';
 import { createStyles } from './report.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 import { ScreenHeader } from '../../../ui/ScreenHeader';
+import { expenseCategoryDisplay } from '../../../constants/expenseCategories';
 
 export default function GroupMonthlyReportScreen() {
   const { theme } = useAppTheme();
@@ -55,7 +56,7 @@ export default function GroupMonthlyReportScreen() {
             <Text style={styles.cardTitle}>Spending by category</Text>
             {(report?.categories || []).map((item: any) => (
               <View key={item.category} style={styles.barRow}>
-                <View style={styles.barLabels}><Text style={styles.barName}>{item.category}</Text><Text style={styles.barAmount}>{money(item.amount)}</Text></View>
+                <View style={styles.barLabels}><Text style={styles.barName}>{expenseCategoryDisplay(item.category)}</Text><Text style={styles.barAmount}>{money(item.amount)}</Text></View>
                 <View style={styles.track}><View style={[styles.fill, { width: `${(item.amount / maxCategory) * 100}%` }]} /></View>
               </View>
             ))}

@@ -11,6 +11,7 @@ import {
 } from '../components/ContractDashboard';
 import { useContractDetails } from '../hooks/useContracts';
 import { createStyles } from './details.styles';
+import { FirstUseHint } from '../../../ui/FirstUseHint';
 
 export default function ContractDetailsScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -44,6 +45,8 @@ export default function ContractDetailsScreen() {
       <Text style={styles.client}>Party / Client: {data.clientName}{data.reference ? ' · ' + data.reference : ''}</Text>
       <ContractSummaryGrid currency={data.currency} summary={data.summary} styles={styles} />
     </View>
+
+    <FirstUseHint id="contract-ledger" title="Keep the ledger current" text="Use Receive for client payments and Spending for labour or other project costs. Totals update automatically." />
 
     <ContractQuickActions
       canWrite={canWrite}

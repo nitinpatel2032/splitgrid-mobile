@@ -322,6 +322,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     marginBottom: 16,
   },
   submitButtonDisabled: { opacity: 0.45 },
+  validationHint: { color: THEME.warning, fontSize: 11, lineHeight: 16, marginTop: 12, marginBottom: 2, textAlign: 'center' },
   readOnlyBanner: { padding: 12, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(245,158,11,0.45)', backgroundColor: 'rgba(245,158,11,0.1)', marginBottom: 14 },
   readOnlyTitle: { color: THEME.warning, fontSize: 13, fontWeight: '900' },
   readOnlyText: { color: THEME.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 },

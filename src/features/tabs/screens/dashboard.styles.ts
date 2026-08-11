@@ -44,20 +44,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
   },
-  profileCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: THEME.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  topBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
   iconBtn: {
     width: 40,
     height: 40,

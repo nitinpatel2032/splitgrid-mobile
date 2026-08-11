@@ -12,9 +12,9 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
-import { useAuthStore } from '../../../store/authStore';
 import { useGroupInvitations, useRespondGroupInvitation } from '../../../hooks/useExpenses';
 import { PageHeader } from '../../../ui/PageHeader';
+import { QuickAddMenu } from '../../../ui/QuickAddMenu';
 
 import { useCurrencyConversion } from '../../../hooks/useCurrencyConversion';
 import { readOfflineCache, writeOfflineCache } from '../../../services/offlineCache';
@@ -24,7 +24,6 @@ import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 export default function DashboardScreen() {
   const { theme } = useAppTheme();
   const styles = useThemedStyles(createStyles);
-  const user = useAuthStore((state) => state.user);
   const router = useRouter();
   const { targetCurrency, convertMinor, formatDisplayMinor } = useCurrencyConversion();
 
@@ -132,17 +131,9 @@ export default function DashboardScreen() {
       <PageHeader
         title="SplitGrid"
         right={(
-          <View style={styles.topBarRight}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Search" style={styles.quickSplitIconBtn} onPress={() => router.push('/search')}>
-              <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.accent }}>{'\uD83D\uDD0D'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open Quick Split" style={styles.quickSplitIconBtn} onPress={() => router.push('/bill-splitter')}>
-              <Text style={{ fontSize: 11, fontWeight: 'bold', color: theme.accent }}>Quick Split</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open profile" style={styles.profileCircle} onPress={() => router.push('/profile')}>
-              <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>{user?.name ? user.name.substring(0, 1).toUpperCase() : 'N'}</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open Quick Split" style={styles.quickSplitIconBtn} onPress={() => router.push('/bill-splitter')}>
+            <Text style={{ fontSize: 11, fontWeight: 'bold', color: theme.accent }}>Quick Split</Text>
+          </TouchableOpacity>
         )}
       />
 
@@ -247,12 +238,7 @@ export default function DashboardScreen() {
         )}
       </ScrollView>
 
-      {/* Floating Add Expense trigger button */}
-      {mockGroups.some((group: any) => !group.isClosed) && (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add expense" style={styles.fab} onPress={() => router.push('/(expense)/add')}>
-          <Text style={styles.fabText}>+</Text>
-        </TouchableOpacity>
-      )}
+      <QuickAddMenu />
     </View>
   );
 }

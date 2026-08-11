@@ -10,13 +10,14 @@ import { authenticateAppUnlock, getBiometricAvailability, isBiometricLockEnabled
 import { createStyles } from './security-center.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 import { ScreenHeader } from '../../../ui/ScreenHeader';
+import { ProfileDangerZone } from '../components/ProfileDangerZone';
 
 const readableDevice = (value: string) => {
   if (/android|okhttp/i.test(value)) return 'Android device';
   if (/iphone|ios/i.test(value)) return 'iPhone or iPad';
   if (/windows/i.test(value)) return 'Windows device';
   if (/macintosh|mac os/i.test(value)) return 'Mac device';
-  return value.length > 55 ? `${value.slice(0, 55)}…` : value;
+  return value.length > 55 ? value.slice(0, 55) + '...' : value;
 };
 
 export default function SecurityCenterScreen() {
@@ -27,6 +28,7 @@ export default function SecurityCenterScreen() {
   const logout = useAuthStore((state) => state.logout);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricBusy, setBiometricBusy] = useState(false);
+  const [accountManagementOpen, setAccountManagementOpen] = useState(false);
   useEffect(() => { void isBiometricLockEnabled().then(setBiometricEnabled); }, []);
   const toggleBiometric = async (enabled: boolean) => {
     setBiometricBusy(true);
@@ -71,6 +73,27 @@ export default function SecurityCenterScreen() {
     onSuccess: () => refetch(),
   });
 
+  const deleteAccount = useMutation({
+    mutationFn: async (currentPassword: string) =>
+      api.delete('/users/me', { data: { currentPassword, confirmation: 'DELETE' } }),
+    onSuccess: () => {
+      logout();
+      queryClient.clear();
+      router.replace('/(auth)/login');
+    },
+  });
+  const handleDeleteAccount = async (currentPassword: string) => {
+    try {
+      await deleteAccount.mutateAsync(currentPassword);
+    } catch (error: any) {
+      const details = error.response?.data?.details;
+      const owned = details
+        ? ' You still own ' + (details.ownedGroups || 0) + ' group(s) and ' + (details.ownedContracts || 0) + ' contract(s).'
+        : '';
+      Alert.alert('Account not deleted', (error.response?.data?.error || 'Failed to delete account') + owned);
+      throw error;
+    }
+  };
   return (
     <View style={styles.container}>
       <ScreenHeader title="Security Center" subtitle="Active devices and account access" />
@@ -86,7 +109,7 @@ export default function SecurityCenterScreen() {
           ListHeaderComponent={
             <View>
               <View style={styles.biometricCard}>
-                <View style={styles.biometricIcon}><Text style={styles.biometricIconText}>◎</Text></View>
+                <View style={styles.biometricIcon}><Text style={styles.biometricIconText}>{'\u25CE'}</Text></View>
                 <View style={{ flex: 1 }}><Text style={styles.biometricTitle}>Biometric app lock</Text><Text style={styles.biometricText}>Require fingerprint, face recognition, or device authentication when reopening SplitGrid.</Text></View>
                 <Switch value={biometricEnabled} disabled={biometricBusy} onValueChange={(value) => void toggleBiometric(value)} trackColor={{ false: theme.border, true: theme.primary }} thumbColor="#FFFFFF" />
               </View>
@@ -103,9 +126,28 @@ export default function SecurityCenterScreen() {
             ) : null}
             </View>
           }
+          ListFooterComponent={
+            <View style={styles.accountManagement}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ expanded: accountManagementOpen }}
+                style={styles.accountManagementHeader}
+                onPress={() => setAccountManagementOpen((open) => !open)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.accountManagementTitle}>Account management</Text>
+                  <Text style={styles.accountManagementText}>Sensitive account controls</Text>
+                </View>
+                <Text style={styles.accountManagementArrow}>{accountManagementOpen ? '\u2212' : '+'}</Text>
+              </TouchableOpacity>
+              {accountManagementOpen ? (
+                <ProfileDangerZone onDelete={handleDeleteAccount} isDeleting={deleteAccount.isPending} />
+              ) : null}
+            </View>
+          }
           renderItem={({ item }: any) => (
             <View style={[styles.session, item.isCurrent && styles.currentSession]}>
-              <View style={styles.deviceIcon}><Text style={styles.deviceIconText}>◆</Text></View>
+              <View style={styles.deviceIcon}><Text style={styles.deviceIconText}>{'\u25C6'}</Text></View>
               <View style={{ flex: 1 }}>
                 <View style={styles.deviceTitleRow}>
                   <Text style={styles.deviceTitle}>{readableDevice(item.deviceInfo)}</Text>

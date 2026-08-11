@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, FlatList, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { ListRenderItem } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { createStyles } from '../screens/[id].styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
@@ -13,12 +14,13 @@ interface GroupExpensesTabModel {
   renderExpenseItem: ListRenderItem<GroupExpenseListItem>;
   loadMoreExpenses: () => Promise<void>;
   loadingMoreExpenses: boolean;
-  group?: { expensesNextCursor?: string | null } | null;
+  group?: { _id?: string; id?: string; isClosed?: boolean; expensesNextCursor?: string | null } | null;
 }
 
 export function GroupExpensesTab({ model }: { model: GroupExpensesTabModel }) {
   const { theme } = useAppTheme();
   const styles = useThemedStyles(createStyles);
+  const router = useRouter();
   const { expenseSearch, setExpenseSearch, filteredExpenses, renderExpenseItem, loadMoreExpenses, loadingMoreExpenses, group } = model;
   return         <View style={{ flex: 1 }}>
           {/* Search bar */}
@@ -54,6 +56,11 @@ export function GroupExpensesTab({ model }: { model: GroupExpensesTabModel }) {
                 <Text style={styles.emptyStateText}>
                   {expenseSearch ? 'No expenses match your search.' : 'No expenses logged yet.'}
                 </Text>
+                {!expenseSearch && !group?.isClosed ? (
+                  <TouchableOpacity style={styles.emptyAction} onPress={() => router.push({ pathname: '/(expense)/add', params: { groupId: group?._id || group?.id } })}>
+                    <Text style={styles.emptyActionText}>Add first expense</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             }
           />

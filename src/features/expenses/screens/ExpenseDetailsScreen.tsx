@@ -12,13 +12,14 @@ import {
   Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { 
-  useExpenseDetails, 
-  useExpenseComments, 
-  usePostComment, 
-  useDeleteComment, 
+import {
+  useExpenseDetails,
+  useExpenseComments,
+  usePostComment,
+  useDeleteComment,
   useEditComment,
   useDeleteExpense,
+  useRestoreExpense,
   useReactToComment
 } from '../../../hooks/useExpenses';
 import { useAuthStore } from '../../../store/authStore';
@@ -61,6 +62,7 @@ export default function ExpenseDetailsScreen() {
   const editCommentMutation = useEditComment(expenseId);
   const reactCommentMutation = useReactToComment(expenseId);
   const deleteExpenseMutation = useDeleteExpense(expenseData?.groupId || '');
+  const restoreExpenseMutation = useRestoreExpense();
 
   const [newComment, setNewComment] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -71,8 +73,8 @@ export default function ExpenseDetailsScreen() {
   const [recurringOpen, setRecurringOpen] = useState(false);
 
   // Check if current user logged this expense
-  const isCreator = expenseData 
-    ? getEntityId(expenseData.createdBy) === currentUserId 
+  const isCreator = expenseData
+    ? getEntityId(expenseData.createdBy) === currentUserId
     : false;
 
   // Fallback mocks if loading or server offline for sandbox testing
@@ -192,8 +194,16 @@ export default function ExpenseDetailsScreen() {
         onPress: () => {
           deleteExpenseMutation.mutate(expenseId, {
             onSuccess: () => {
-              Alert.alert('Success', 'Expense deleted successfully!');
-              router.back();
+              Alert.alert('Expense deleted', 'Balances were updated. You can restore this expense now or later from Activity.', [
+                { text: 'Done', onPress: () => router.back() },
+                {
+                  text: 'Undo',
+                  onPress: () => restoreExpenseMutation.mutate(expenseId, {
+                    onSuccess: () => { Alert.alert('Restored', 'The expense and balances have been restored.'); router.back(); },
+                    onError: (error: any) => Alert.alert('Could not restore', getApiErrorMessage(error, 'Use Activity to try again.')),
+                  }),
+                },
+              ]);
             },
             onError: (err: any) => {
               Alert.alert('Error', getApiErrorMessage(err, 'Failed to delete expense'));
@@ -278,19 +288,25 @@ export default function ExpenseDetailsScreen() {
         <Text style={styles.meta}>
           Paid by {resolvedExpense.payerName} on {resolvedExpense.date}
         </Text>
-        
+
         {/* Edit / Delete Expense action buttons for creator only */}
         {isCreator && (
           <View style={styles.creatorActionsRow}>
-            <TouchableOpacity 
-              style={styles.editExpenseBtn} 
+            <TouchableOpacity
+              style={styles.editExpenseBtn}
               onPress={() => router.push({ pathname: '/(expense)/add', params: { expenseId } })}
             >
               <Text style={styles.editExpenseText}>Edit Expense</Text>
             </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={styles.deleteExpenseBtn} 
+            <TouchableOpacity
+              style={styles.editExpenseBtn}
+              onPress={() => router.push({ pathname: '/(expense)/add', params: { duplicateExpenseId: expenseId } })}
+            >
+              <Text style={styles.editExpenseText}>Duplicate</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.deleteExpenseBtn}
               onPress={handleDeleteExpense}
               disabled={deleteExpenseMutation.isPending}
             >
@@ -325,7 +341,7 @@ export default function ExpenseDetailsScreen() {
           <Text style={styles.sectionTitle}>Attached Receipt</Text>
           <View style={styles.detailsReceiptCard}>
             <View style={styles.receiptThumbnail}><Text style={styles.receiptThumbnailIcon}>🧾</Text><Text style={styles.receiptThumbnailText}>Tap below to load the full receipt</Text></View>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.detailsReceiptBtn}
               onPress={() => setReceiptOpen(true)}
             >

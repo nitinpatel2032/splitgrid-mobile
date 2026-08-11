@@ -3,6 +3,7 @@ import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 import { createStyles } from '../screens/[id].styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
+import { expenseCategoryDisplay } from '../../../constants/expenseCategories';
 
 export function GroupBalancesTab({ model }: { model: any }) {
   const { theme } = useAppTheme();
@@ -210,15 +211,7 @@ export function GroupBalancesTab({ model }: { model: any }) {
               <View style={styles.analyticsCard}>
                 <Text style={styles.analyticsCardTitle}>Spending by Category</Text>
                 {categoryAnalytics.map((item: any) => {
-                  const CATEGORY_LABELS: Record<string, string> = {
-                    dining: 'Food 🍔',
-                    travel: 'Travel ✈️',
-                    groceries: 'Groceries 🛒',
-                    rent: 'Rent 🏠',
-                    entertainment: 'Entertainment 🍿',
-                    other: 'Other 📦',
-                  };
-                  const label = CATEGORY_LABELS[item.category] || item.category;
+                  const label = expenseCategoryDisplay(item.category);
                   return (
                     <View key={item.category} style={styles.analyticsRow}>
                       <View style={styles.analyticsLabelRow}>

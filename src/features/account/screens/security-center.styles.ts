@@ -32,4 +32,9 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   meta: { color: THEME.textMuted, fontSize: 9, marginTop: 3 },
   revokeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 7, paddingHorizontal: 8, paddingVertical: 6 },
   revokeText: { color: THEME.danger, fontSize: 10, fontWeight: '800' },
+  accountManagement: { marginTop: 14, overflow: 'hidden', borderRadius: 14, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card },
+  accountManagementHeader: { minHeight: 66, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 12 },
+  accountManagementTitle: { color: THEME.text, fontSize: 13, fontWeight: '800' },
+  accountManagementText: { color: THEME.textMuted, fontSize: 10, marginTop: 3 },
+  accountManagementArrow: { color: THEME.textMuted, fontSize: 22, marginLeft: 12 },
 });

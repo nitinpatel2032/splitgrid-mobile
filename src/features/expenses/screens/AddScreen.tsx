@@ -29,6 +29,8 @@ import { createStyles } from './add.styles';
 import { ExpenseFormModals } from '../components/ExpenseFormModals';
 import { ExpenseSplitConfiguration } from '../components/ExpenseSplitConfiguration';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
+import { getExpenseFormDefaults, saveExpenseFormDefaults } from '../../../services/usabilityPreferences';
+import { FirstUseHint } from '../../../ui/FirstUseHint';
 
 export default function AddExpenseScreen() {
   const { theme } = useAppTheme();
@@ -39,6 +41,8 @@ export default function AddExpenseScreen() {
 
   const paramGroupId = params.groupId as string;
   const paramExpenseId = params.expenseId as string;
+  const duplicateExpenseId = params.duplicateExpenseId as string;
+  const sourceExpenseId = paramExpenseId || duplicateExpenseId;
 
   const [selectedGroupId, setSelectedGroupId] = useState<string>(paramGroupId || '');
   const [description, setDescription] = useState('');
@@ -56,6 +60,15 @@ export default function AddExpenseScreen() {
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
 
+  useEffect(() => {
+    if (sourceExpenseId) return;
+    void getExpenseFormDefaults().then((defaults) => {
+      if (!paramGroupId && defaults.groupId) setSelectedGroupId(defaults.groupId);
+      if (defaults.category) setCategory(defaults.category);
+      if (defaults.splitType) setSplitType(defaults.splitType);
+    });
+  }, [sourceExpenseId, paramGroupId]);
+
   // Payer and Participant selection states
   const currentUser = useAuthStore((state) => state.user);
   const currentUserId = currentUser?.id || 'u1';
@@ -67,7 +80,7 @@ export default function AddExpenseScreen() {
   const [percentages, setPercentages] = useState<Record<string, string>>({});
 
   const { groups, groupsLoading, expenseToEdit, editLoading, groupDetails } =
-    useExpenseFormData(selectedGroupId, paramExpenseId);
+    useExpenseFormData(selectedGroupId, sourceExpenseId);
 
   const selectedGroup = groups?.find((g: any) => g._id === selectedGroupId);
   const selectedCurrency = groupDetails?.baseCurrency || selectedGroup?.baseCurrency || 'INR';
@@ -108,7 +121,7 @@ export default function AddExpenseScreen() {
 
   // Re-sync default payer and participants when the group changes or loads (only if NOT editing)
   useEffect(() => {
-    if (members.length > 0 && !paramExpenseId) {
+    if (members.length > 0 && !sourceExpenseId) {
       const exists = members.find((m: any) => m.id === currentUserId);
       setPayerId(exists ? currentUserId : members[0].id);
       const groupDefault = groupDetails?.defaultSplit;
@@ -123,17 +136,17 @@ export default function AddExpenseScreen() {
       if (groupDefault?.method === 'percentage') setSplitType('PERCENTAGE');
       else setSplitType('EQUAL');
     }
-  }, [members, currentUserId, paramExpenseId, groupDetails?.defaultSplit]);
+  }, [members, currentUserId, sourceExpenseId, groupDetails?.defaultSplit]);
 
   // Re-sync default splitType based on User Profile Settings
   useEffect(() => {
-    if (currentUser?.defaultSplitMethod && !paramExpenseId && !groupDetails?.defaultSplit) {
+    if (currentUser?.defaultSplitMethod && !sourceExpenseId && !groupDetails?.defaultSplit) {
       const defaultMethod = currentUser.defaultSplitMethod.toUpperCase();
       if (defaultMethod === 'EQUAL' || defaultMethod === 'EXACT' || defaultMethod === 'PERCENTAGE') {
         setSplitType(defaultMethod as any);
       }
     }
-  }, [currentUser, paramExpenseId, groupDetails?.defaultSplit]);
+  }, [currentUser, sourceExpenseId, groupDetails?.defaultSplit]);
 
   // Pre-populate form states if editing an existing expense
   useEffect(() => {
@@ -390,6 +403,8 @@ export default function AddExpenseScreen() {
         Alert.alert('Success', 'Expense logged successfully!');
       }
 
+      if (!paramExpenseId) void saveExpenseFormDefaults({ groupId: selectedGroupId, category, splitType });
+
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['groups'] }),
         queryClient.invalidateQueries({ queryKey: ['group', selectedGroupId] }),
@@ -418,6 +433,7 @@ export default function AddExpenseScreen() {
       }
       if (!error.response && !paramExpenseId && pendingPayload) {
         await enqueueExpense(pendingPayload);
+        void saveExpenseFormDefaults({ groupId: selectedGroupId, category, splitType });
         Alert.alert(
           'Saved offline',
           'This expense is queued securely on this device and will sync automatically when the connection returns.',
@@ -435,7 +451,7 @@ export default function AddExpenseScreen() {
   const modalsModel = { showCalendar, setShowCalendar, calendarMonth, setCalendarMonth, date, setDate, showReceiptPreview, setShowReceiptPreview, receiptUrl, setReceiptUrl };
   const splitModel = { isSingleMemberGroup, members, showPayerOptions, setShowPayerOptions, payerId, setPayerId, currentUserId, showSplitOptions, setShowSplitOptions, splitType, setSplitType, selectedParticipantIds, setSelectedParticipantIds, amountStr, selectedCurrency, exactAmounts, setExactAmounts, percentages, setPercentages };
 
-  if (paramExpenseId && editLoading) {
+  if (sourceExpenseId && editLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={theme.accent} />
@@ -447,6 +463,7 @@ export default function AddExpenseScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={80}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FirstUseHint id="expense-form" title="Faster expense entry" text="Required fields are checked automatically. Your last group, category and split method are remembered." />
       <View style={styles.card}>
         {/* Select Group */}
         {!paramGroupId && !paramExpenseId && (
@@ -573,6 +590,17 @@ export default function AddExpenseScreen() {
 
         <ExpenseSplitConfiguration model={splitModel} />
 
+        {!canSubmit && !loading ? (
+          <Text style={styles.validationHint}>
+            {!selectedGroupId ? 'Select a group to continue.'
+              : !description.trim() ? 'Enter an expense description.'
+              : amountMinorForValidation <= 0 ? 'Enter an amount greater than zero.'
+              : !selectedDateTime ? 'Enter a valid date and time.'
+              : !splitIsValid ? 'Complete the split so its total matches the expense.'
+              : formIsLocked ? 'This group is read-only.'
+              : 'Complete the required fields.'}
+          </Text>
+        ) : null}
         <TouchableOpacity
           style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
           onPress={() => handleSave()}

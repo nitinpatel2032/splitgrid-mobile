@@ -3,7 +3,6 @@ import { ActivityIndicator, Alert, Linking, Platform, Text, TextInput, Touchable
 
 import { createStyles } from '../screens/profile.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
-import { ProfileDangerZone } from './ProfileDangerZone';
 
 type Router = ReturnType<(typeof import('expo-router'))['useRouter']>;
 interface ProfileSecurityModel {
@@ -21,15 +20,12 @@ interface ProfileSecurityModel {
   androidVersion?: { latestVersionCode: number };
   checkForUpdate: () => unknown;
   checkingUpdate: boolean;
-  handleLogout: () => void;
-  handleDeleteAccount: (password: string) => Promise<void>;
-  deleteAccountMutation: { isPending: boolean };
 }
 
 export function ProfileSecurityAndAbout({ model }: { model: ProfileSecurityModel }) {
   const { theme, mode, resolvedMode, setMode } = useAppTheme();
   const styles = useThemedStyles(createStyles);
-  const { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate, handleLogout, handleDeleteAccount, deleteAccountMutation } = model;
+  const { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate } = model;
   return <>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Appearance</Text>
@@ -70,7 +66,7 @@ export function ProfileSecurityAndAbout({ model }: { model: ProfileSecurityModel
             <Text style={styles.securityCenterTitle}>Devices & Sessions</Text>
             <Text style={styles.securityCenterSubtitle}>Review active devices and revoke access.</Text>
           </View>
-          <Text style={styles.securityCenterArrow}>›</Text>
+          <Text style={styles.securityCenterArrow}>{'>'}</Text>
         </TouchableOpacity>
 
         {changingPassword && (
@@ -125,19 +121,19 @@ export function ProfileSecurityAndAbout({ model }: { model: ProfileSecurityModel
         </View>
         <TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/terms')}>
           <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Terms & Conditions</Text><Text style={styles.securityCenterSubtitle}>Rules for using SplitGrid and financial records.</Text></View>
-          <Text style={styles.securityCenterArrow}>›</Text>
+          <Text style={styles.securityCenterArrow}>{'>'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/privacy-policy')}>
           <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Privacy Policy</Text><Text style={styles.securityCenterSubtitle}>How account, group and contract data is handled.</Text></View>
-          <Text style={styles.securityCenterArrow}>›</Text>
+          <Text style={styles.securityCenterArrow}>{'>'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.securityCenterButton} onPress={() => void Linking.openURL('https://splitgrid-backend.onrender.com/legal/delete-account').catch(() => Alert.alert('Unable to open deletion page'))}>
           <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Account deletion website</Text><Text style={styles.securityCenterSubtitle}>Request deletion if you cannot access the app.</Text></View>
-          <Text style={styles.securityCenterArrow}>↗</Text>
+          <Text style={styles.securityCenterArrow}>{'\u2197'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.securityCenterButton} onPress={() => void Linking.openURL('https://www.nitinpatel.me/').catch(() => Alert.alert('Unable to open website', 'https://www.nitinpatel.me/'))}>
-          <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Visit developer website</Text><Text style={styles.securityCenterSubtitle}>Nitin Patel · nitinpatel.me</Text></View>
-          <Text style={styles.securityCenterArrow}>↗</Text>
+          <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Visit developer website</Text><Text style={styles.securityCenterSubtitle}>Nitin Patel - nitinpatel.me</Text></View>
+          <Text style={styles.securityCenterArrow}>{'\u2197'}</Text>
         </TouchableOpacity>
         {Platform.OS === 'android' && (
           updateAvailable ? (
@@ -165,13 +161,5 @@ export function ProfileSecurityAndAbout({ model }: { model: ProfileSecurityModel
           )
         )}
       </View>
-
-      {/* Logout */}
-      <View style={styles.section}>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Text style={styles.logoutText}>Log Out</Text>
-        </TouchableOpacity>
-      </View>
-      <ProfileDangerZone onDelete={handleDeleteAccount} isDeleting={deleteAccountMutation.isPending} />
     </>;
 }

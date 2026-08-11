@@ -194,6 +194,12 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   deleteConfirmButton: { minHeight: 46, justifyContent: 'center', backgroundColor: THEME.danger, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 10, minWidth: 164, alignItems: 'center' },
   deleteConfirmText: { color: '#fff', fontWeight: '800' },
   disabledButton: { opacity: 0.42 },
+  accordionCard: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: THEME.border, borderRadius: 14, backgroundColor: THEME.card, overflow: 'hidden' },
+  accordionHeader: { minHeight: 70, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 13 },
+  accordionTitle: { color: THEME.text, fontSize: 15, fontWeight: '900' },
+  accordionSubtitle: { color: THEME.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 },
+  accordionArrow: { color: THEME.primary, fontSize: 24, fontWeight: '500', marginLeft: 12 },
+  accordionContent: { borderTopWidth: 1, borderTopColor: THEME.border, paddingBottom: 4 },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

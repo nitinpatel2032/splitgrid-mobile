@@ -23,3 +23,9 @@ export const EXPENSE_CATEGORY_LABELS = Object.fromEntries(
 export const EXPENSE_CATEGORY_ICONS = Object.fromEntries(
   EXPENSE_CATEGORIES.map((category) => [category.id, category.icon]),
 ) as Record<string, string>;
+
+export const expenseCategoryDisplay = (category: string) => {
+  const label = EXPENSE_CATEGORY_LABELS[category] || category;
+  const icon = EXPENSE_CATEGORY_ICONS[category] || EXPENSE_CATEGORY_ICONS.other;
+  return icon + ' ' + label;
+};

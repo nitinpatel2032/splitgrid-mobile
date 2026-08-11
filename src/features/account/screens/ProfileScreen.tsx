@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, type UserProfile } from '../../../store/authStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../services/api';
@@ -22,7 +23,8 @@ import { ProfileAccountInfo } from '../components/ProfileAccountInfo';
 import { ProfileNotificationPreferences, type NotificationPreference } from '../components/ProfileNotificationPreferences';
 import { ProfileUsagePreference, type UsageMode } from '../components/ProfileUsagePreference';
 import { ProfileSecurityAndAbout } from '../components/ProfileSecurityAndAbout';
-import { useThemedStyles } from '../../../ui/theme';
+import { ProfileAccordion } from '../components/ProfileAccordion';
+import { UI, useThemedStyles } from '../../../ui/theme';
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'];
 type AndroidVersionInfo = {
@@ -34,6 +36,7 @@ type AndroidVersionInfo = {
 export default function ProfileScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user, logout, login, accessToken, refreshToken } = useAuthStore();
   const installedVersionCode = Number(
@@ -126,15 +129,6 @@ export default function ProfileScreen() {
         );
       }
       queryClient.invalidateQueries({ queryKey: ['groups'] });
-    },
-  });
-
-  const deleteAccountMutation = useMutation({
-    mutationFn: async (currentPassword: string) => api.delete('/users/me', { data: { currentPassword, confirmation: 'DELETE' } }),
-    onSuccess: () => {
-      logout();
-      queryClient.clear();
-      router.replace('/(auth)/login');
     },
   });
 
@@ -340,21 +334,16 @@ export default function ProfileScreen() {
 
   const accountModel = { user, editingName, setEditingName, nameValue, setNameValue, handleSaveName, updateProfileMutation, editingUsername, setEditingUsername, usernameValue, setUsernameValue, handleSaveUsername, editingPhone, setEditingPhone, phoneValue, setPhoneValue, handleSavePhone, editingCurrency, setEditingCurrency, handleSelectCurrency, currencies: CURRENCIES, editingSplitMethod, setEditingSplitMethod, handleSelectSplitMethod, editingUpi, setEditingUpi, upiValue, setUpiValue, handleSaveUpi };
   const preferencesModel = { user, handleTogglePref, isUpdating: updateProfileMutation.isPending };
-  const handleDeleteAccount = async (currentPassword: string) => {
-    try {
-      await deleteAccountMutation.mutateAsync(currentPassword);
-    } catch (err: any) {
-      const details = err.response?.data?.details;
-      const owned = details ? ' You still own ' + (details.ownedGroups || 0) + ' group(s) and ' + (details.ownedContracts || 0) + ' contract(s).' : '';
-      Alert.alert('Account not deleted', (err.response?.data?.error || 'Failed to delete account') + owned);
-      throw err;
-    }
-  };
-
-  const securityModel = { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate, handleLogout, handleDeleteAccount, deleteAccountMutation };
+  const securityModel = { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: UI.tabBarHeight + insets.bottom + 24 }}
+      scrollIndicatorInsets={{ bottom: UI.tabBarHeight + insets.bottom }}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
       {/* Avatar Header */}
       <View style={styles.header}>
         <View style={styles.avatarLarge}>
@@ -382,13 +371,25 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ProfileAccountInfo model={accountModel} />
+      <ProfileAccordion title="Personal details" subtitle="Name, username, phone and payment defaults">
+        <ProfileAccountInfo model={accountModel} />
+      </ProfileAccordion>
 
-      <ProfileUsagePreference user={user} isUpdating={updateProfileMutation.isPending} onSelect={handleSelectUsageMode} />
-      <ProfileNotificationPreferences model={preferencesModel} />
+      <ProfileAccordion title="App preferences" subtitle="Primary use and notification choices">
+        <ProfileUsagePreference user={user} isUpdating={updateProfileMutation.isPending} onSelect={handleSelectUsageMode} />
+        <ProfileNotificationPreferences model={preferencesModel} />
+      </ProfileAccordion>
 
-      {user?.platformRole ? <View style={styles.section}><Text style={styles.sectionTitle}>Platform administration</Text><TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/platform-admin')}><View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Open administration</Text><Text style={styles.securityCenterSubtitle}>{user.platformRole} access · users, system totals and audit history</Text></View><Text style={styles.securityCenterArrow}>›</Text></TouchableOpacity></View> : null}
-      <ProfileSecurityAndAbout model={securityModel} />
+      {user?.platformRole ? <View style={styles.section}><Text style={styles.sectionTitle}>Platform administration</Text><TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/platform-admin')}><View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Open administration</Text><Text style={styles.securityCenterSubtitle}>{user.platformRole} access - users, system totals and audit history</Text></View><Text style={styles.securityCenterArrow}>{'>'}</Text></TouchableOpacity></View> : null}
+      <ProfileAccordion title="Security, appearance & about" subtitle="Theme, password, devices and app information">
+        <ProfileSecurityAndAbout model={securityModel} />
+      </ProfileAccordion>
+
+      <View style={styles.section}>
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} accessibilityRole="button">
+          <Text style={styles.logoutText}>Log Out</Text>
+        </TouchableOpacity>
+      </View>
     </ScrollView>
   );
 }

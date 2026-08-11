@@ -130,6 +130,7 @@ export default function ActivityScreen() {
   const [groupFilter, setGroupFilter] = useState('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [mineOnly, setMineOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const clearActivity = useMutation({
     mutationFn: async (scope: 'today' | 'last7days' | 'last30days' | 'all') => (await api.delete('/notifications', { data: { scope } })).data.data,
@@ -182,6 +183,7 @@ export default function ActivityScreen() {
     setMineOnly(false);
   };
   const hasFilters = actionFilter !== 'all' || groupFilter !== 'all' || unreadOnly || mineOnly;
+  const advancedFilterCount = Number(groupFilter !== 'all') + Number(unreadOnly) + Number(mineOnly);
 
 
 
@@ -196,7 +198,6 @@ export default function ActivityScreen() {
           {!!unreadCount && <TouchableOpacity style={styles.markReadButton} onPress={() => markAllRead.mutate(undefined)} disabled={markAllRead.isPending}>
             <Text style={styles.markReadText}>Mark read</Text>
           </TouchableOpacity>}
-          <TouchableOpacity style={styles.manageButton} onPress={() => setClearOpen(true)}><Text style={styles.manageText}>Clear</Text></TouchableOpacity>
         </View>}
       />
 
@@ -212,27 +213,32 @@ export default function ActivityScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-          <TouchableOpacity style={[styles.chip, groupFilter === 'all' && styles.chipActive]} onPress={() => setGroupFilter('all')}>
-            <Text style={[styles.chipText, groupFilter === 'all' && styles.chipTextActive]}>All groups</Text>
-          </TouchableOpacity>
-          {groups.map((group) => (
-            <TouchableOpacity key={group.id} style={[styles.chip, groupFilter === group.id && styles.chipActive]} onPress={() => setGroupFilter(group.id)}>
-              <Text style={[styles.chipText, groupFilter === group.id && styles.chipTextActive]}>{group.name}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }} style={styles.moreFilters} onPress={() => setFiltersOpen((open) => !open)}>
+          <View style={{ flex: 1 }}><Text style={styles.moreFiltersTitle}>More filters</Text><Text style={styles.moreFiltersHint}>{advancedFilterCount ? advancedFilterCount + ' active' : 'Group, ownership and unread status'}</Text></View>
+          <Text style={styles.moreFiltersArrow}>{filtersOpen ? '-' : '+'}</Text>
+        </TouchableOpacity>
+        {filtersOpen ? <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
+            <TouchableOpacity style={[styles.chip, groupFilter === 'all' && styles.chipActive]} onPress={() => setGroupFilter('all')}>
+              <Text style={[styles.chipText, groupFilter === 'all' && styles.chipTextActive]}>All groups</Text>
             </TouchableOpacity>
-          ))}
-        </ScrollView>
-        <View style={styles.quickRow}>
-          <TouchableOpacity style={[styles.quickChip, mineOnly && styles.quickChipActive]} onPress={() => setMineOnly((value) => !value)}>
-            <Text style={[styles.quickText, mineOnly && styles.quickTextActive]}>My activity</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.quickChip, unreadOnly && styles.quickChipActive]} onPress={() => setUnreadOnly((value) => !value)}>
-            <Text style={[styles.quickText, unreadOnly && styles.quickTextActive]}>Unread only</Text>
-          </TouchableOpacity>
-          {hasFilters && (
-            <TouchableOpacity onPress={resetFilters}><Text style={styles.clearText}>Clear filters</Text></TouchableOpacity>
-          )}
-        </View>
+            {groups.map((group) => (
+              <TouchableOpacity key={group.id} style={[styles.chip, groupFilter === group.id && styles.chipActive]} onPress={() => setGroupFilter(group.id)}>
+                <Text style={[styles.chipText, groupFilter === group.id && styles.chipTextActive]}>{group.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          <View style={styles.quickRow}>
+            <TouchableOpacity style={[styles.quickChip, mineOnly && styles.quickChipActive]} onPress={() => setMineOnly((value) => !value)}>
+              <Text style={[styles.quickText, mineOnly && styles.quickTextActive]}>My activity</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickChip, unreadOnly && styles.quickChipActive]} onPress={() => setUnreadOnly((value) => !value)}>
+              <Text style={[styles.quickText, unreadOnly && styles.quickTextActive]}>Unread only</Text>
+            </TouchableOpacity>
+            {hasFilters ? <TouchableOpacity onPress={resetFilters}><Text style={styles.clearText}>Reset</Text></TouchableOpacity> : null}
+            <TouchableOpacity style={styles.manageInline} onPress={() => setClearOpen(true)}><Text style={styles.manageText}>Clear activity</Text></TouchableOpacity>
+          </View>
+        </> : null}
       </View>
 
       {isLoading ? (

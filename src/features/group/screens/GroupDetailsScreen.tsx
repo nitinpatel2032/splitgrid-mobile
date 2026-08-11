@@ -468,6 +468,9 @@ export default function GroupDetailsScreen() {
         </View>
       </View>
       <View style={styles.expenseRight}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Actions for ' + item.description} style={styles.expenseMenuButton} onPress={(event) => { event.stopPropagation(); handleExpenseLongPress(item); }}>
+          <Text style={styles.expenseMenuText}>...</Text>
+        </TouchableOpacity>
         <Text style={styles.expenseAmount}>{formatDisplayMinor(item.amount, mockGroup.baseCurrency)}</Text>
         <Text style={styles.expenseSubtext}>Your share: {formatDisplayMinor(item.myShare, mockGroup.baseCurrency)}</Text>
       </View>
