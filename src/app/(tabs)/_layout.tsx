@@ -49,7 +49,7 @@ export default function TabLayout() {
   });
   const unreadCount = unreadData?.count || 0;
   const showGroups = usageMode === 'everything' || usageMode === 'group_expenses';
-  const showContracts = usageMode === 'everything' || usageMode === 'contractor';
+  const showProjects = usageMode === 'everything' || usageMode === 'contractor';
 
   return (
     <Tabs
@@ -98,11 +98,11 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="contracts"
-        listeners={{ tabPress: () => void saveLastMenu('contracts') }}
+        name="projects"
+        listeners={{ tabPress: () => void saveLastMenu('projects') }}
         options={{
-          href: showContracts ? undefined : null,
-          title: usageMode === 'contractor' ? 'Home' : 'Contracts',
+          href: showProjects ? undefined : null,
+          title: usageMode === 'contractor' ? 'Home' : 'Projects',
           tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={color} size={21} />,
         }}
       />

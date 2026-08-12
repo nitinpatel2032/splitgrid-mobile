@@ -9,7 +9,7 @@ import {
   Share,
   Alert,
 } from 'react-native';
-import { currencySymbol, formatMoney, SUPPORTED_CURRENCIES, SupportedCurrency } from '../../../utils/currency';
+import { currencyLabel, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, SupportedCurrency } from '../../../utils/currency';
 
 import { createStyles } from './bill-splitter.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
@@ -125,7 +125,7 @@ export default function BillSplitterScreen() {
     }
 
     const calculationLine = completedCalculation || `${base}`;
-    const message = `SplitGrid Bill Calculation (${currency}) 🧮\n\n` +
+    const message = `SplitGrid Bill Calculation (${currencyLabel(currency)}) 🧮\n\n` +
       `• Calculation: ${calculationLine}\n` +
       `• Amount: ${formatMoney(base, currency)}\n` +
       `• Tax (${taxPercent}%): ${formatMoney(taxAmount, currency)}\n` +
@@ -153,7 +153,7 @@ export default function BillSplitterScreen() {
           <View style={styles.currencyRow}>
             {SUPPORTED_CURRENCIES.map((item) => (
               <TouchableOpacity key={item} style={[styles.currencyButton, currency === item && styles.currencyButtonActive]} onPress={() => setCurrency(item)}>
-                <Text style={[styles.currencyButtonText, currency === item && styles.currencyButtonTextActive]}>{currencySymbol(item)} {item}</Text>
+                <Text style={[styles.currencyButtonText, currency === item && styles.currencyButtonTextActive]}>{currencyLabel(item)}</Text>
               </TouchableOpacity>
             ))}
           </View>

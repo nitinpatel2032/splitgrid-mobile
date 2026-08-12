@@ -1,7 +1,9 @@
 import { formatDateTime } from '../../../utils/dateTime';
+import { formatMoney } from '../../../utils/currency';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import {
   getQueuedExpenses,
   QueuedExpense,
@@ -46,7 +48,8 @@ export default function OfflineQueueScreen() {
           <View style={[styles.item, item.needsReview && styles.reviewItem]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.itemTitle}>{item.payload.description || 'Expense'}</Text>
-              <Text style={styles.itemMeta}>{item.payload.currency} {((item.payload.totalAmount || 0) / 100).toFixed(2)} • queued {formatDateTime(item.queuedAt)}</Text>
+              <Text style={styles.itemMeta}>{formatMoney((item.payload.totalAmount || 0) / 100, item.payload.currency)} - queued {formatDateTime(item.queuedAt)}</Text>
+              <Text style={[styles.itemMeta, { color: item.needsReview ? theme.warning : theme.primary }]}>{item.needsReview ? 'Needs review before syncing' : item.attempts ? 'Waiting to retry - ' + item.attempts + ' attempt' + (item.attempts === 1 ? '' : 's') : 'Waiting for connection'}</Text>
               {item.lastError && <Text style={styles.error}>{item.lastError}</Text>}
             </View>
             {item.needsReview && (
@@ -63,7 +66,7 @@ export default function OfflineQueueScreen() {
                 { text: 'Discard', style: 'destructive', onPress: async () => { await removeQueuedExpense(item.id); await load(); } },
               ])}
             >
-              <Text style={styles.removeText}>×</Text>
+              <Ionicons name="close" size={19} color={theme.danger} />
             </TouchableOpacity>
           </View>
         )}

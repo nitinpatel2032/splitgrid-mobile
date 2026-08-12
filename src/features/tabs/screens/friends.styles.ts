@@ -139,6 +139,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     justifyContent: 'flex-end',
+    gap: 7,
   },
   actionBtn: {
     minHeight: 36,
@@ -146,7 +147,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 9,
-    marginLeft: 6,
   },
   acceptBtn: {
     backgroundColor: THEME.accent,

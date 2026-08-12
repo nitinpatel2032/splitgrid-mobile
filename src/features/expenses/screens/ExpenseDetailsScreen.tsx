@@ -82,7 +82,7 @@ export default function ExpenseDetailsScreen() {
     id: expenseId,
     description: 'Airbnb deposit',
     amount: 80000,
-    date: '2026-07-09',
+    date: formatDateTime('2026-07-09'),
     payerName: 'Nitin (You)',
     splits: [
       { userName: 'Nitin (You)', amount: 20000 },
@@ -199,7 +199,7 @@ export default function ExpenseDetailsScreen() {
                 {
                   text: 'Undo',
                   onPress: () => restoreExpenseMutation.mutate(expenseId, {
-                    onSuccess: () => { Alert.alert('Restored', 'The expense and balances have been restored.'); router.back(); },
+                    onSuccess: () => router.back(),
                     onError: (error: any) => Alert.alert('Could not restore', getApiErrorMessage(error, 'Use Activity to try again.')),
                   }),
                 },

@@ -34,6 +34,7 @@ import {
 } from '../../../hooks/useExpenses';
 import { useAuthStore } from '../../../store/authStore';
 import { currencySymbol } from '../../../utils/currency';
+import { formatDate } from '../../../utils/dateTime';
 
 import { useCurrencyConversion } from '../../../hooks/useCurrencyConversion';
 import { api } from '../../../services/api';
@@ -103,7 +104,6 @@ export default function GroupDetailsScreen() {
       { monthlyBudget: budgetMinor },
       {
         onSuccess: () => {
-          Alert.alert('Success', 'Monthly budget updated successfully');
         },
         onError: (err: any) => {
           Alert.alert('Error', err.response?.data?.error || err.message || 'Failed to update budget');
@@ -166,6 +166,11 @@ export default function GroupDetailsScreen() {
     ],
   };
   const groupCurrencySymbol = currencySymbol(mockGroup.baseCurrency);
+  const isPersonalGroup = (mockGroup.members?.length || 0) <= 1;
+
+  useEffect(() => {
+    if (isPersonalGroup && activeTab === 'balances') setActiveTab('expenses');
+  }, [activeTab, isPersonalGroup]);
 
   // Sync switch state from server on first load
   const resolvedSimplifyDebts =
@@ -251,7 +256,6 @@ export default function GroupDetailsScreen() {
       onSuccess: () => {
         setNewMemberEmail('');
         refetchPending();
-        Alert.alert('Invitation Sent', 'The user will receive a group invite to accept.');
       },
       onError: (err: any) => {
         const code = err.response?.data?.code;
@@ -275,7 +279,7 @@ export default function GroupDetailsScreen() {
                       setInvitationMessage('');
                       refetchPending();
                       Alert.alert(
-                        'Invitation Sent! 📧',
+                        'Invitation Sent',
                         `An email invitation to register and join this group has been sent to ${emailToAdd}.`
                       );
                     },
@@ -464,7 +468,7 @@ export default function GroupDetailsScreen() {
           </View>
           <View style={{ marginLeft: 12 }}>
           <Text style={styles.expenseTitle}>{item.description}</Text>
-          <Text style={styles.expenseMeta}>Paid by {item.payer} • {item.date}</Text>
+          <Text style={styles.expenseMeta}>Paid by {item.payer} - {formatDate(item.date)}</Text>
         </View>
       </View>
       <View style={styles.expenseRight}>
@@ -480,7 +484,7 @@ export default function GroupDetailsScreen() {
 
   const expensesModel = { expenseSearch, setExpenseSearch, filteredExpenses, renderExpenseItem, loadMoreExpenses, loadingMoreExpenses, group };
   const balancesModel = { mockGroup, formatDisplayMinor, mockBalances, openMemberProfile, handleMemberLongPress, currentUser, sendReminderMutation, settlementPlan, router, groupId, categoryAnalytics, contributorAnalytics };
-  const settingsModel = { resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, groupCurrencySymbol, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen };
+  const settingsModel = { isPersonalGroup, resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen };
 
 
 
@@ -489,23 +493,10 @@ export default function GroupDetailsScreen() {
       {/* Header Banner */}
       <View style={styles.headerBanner}>
         <Text style={styles.groupCategory}>
-          {(() => {
-            const GROUP_CATEGORY_ICONS: Record<string, string> = {
-              personal: '👤', family: '👪', friends: '🤝', project: '📋',
-              trip: '✈️',
-              home: '🏠',
-              couple: '💑',
-              event: '🎉',
-              office: '💼',
-              other: '📦',
-            };
-            const icon = GROUP_CATEGORY_ICONS[mockGroup.category] || '📦';
-            const label = mockGroup.category ? mockGroup.category.toUpperCase() : 'OTHER';
-            return `${icon} ${label}`;
-          })()}
+          {mockGroup.category ? mockGroup.category.toUpperCase() : 'OTHER'}
         </Text>
         <Text style={styles.groupName}>{mockGroup.name}</Text>
-        {mockGroup.isClosed && <Text style={styles.closedHeaderBadge}>CLOSED • READ ONLY</Text>}
+        {mockGroup.isClosed && <Text style={styles.closedHeaderBadge}>CLOSED - READ ONLY</Text>}
 
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
@@ -529,14 +520,14 @@ export default function GroupDetailsScreen() {
 
       {/* Tabs */}
       <View style={styles.tabContainer}>
-        {(['expenses', 'balances', 'settings'] as const).map((tab) => (
+        {(isPersonalGroup ? ['expenses', 'settings'] as const : ['expenses', 'balances', 'settings'] as const).map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
             onPress={() => setActiveTab(tab)}
           >
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-              {tab === 'expenses' ? 'Expenses' : tab === 'balances' ? 'Balances' : '⚙️ Settings'}
+              {tab === 'expenses' ? 'Expenses' : tab === 'balances' ? 'Balances' : 'Settings'}
             </Text>
           </TouchableOpacity>
         ))}
@@ -551,7 +542,7 @@ export default function GroupDetailsScreen() {
         <GroupSettingsTab model={settingsModel} />
       )}
 
-      {/* FAB — only on expenses tab */}
+      {/* FAB - only on expenses tab */}
       {activeTab === 'expenses' && !mockGroup.isClosed && currentMember?.role !== 'viewer' && (
         <TouchableOpacity
           accessibilityRole="button"

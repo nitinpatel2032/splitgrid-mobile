@@ -168,6 +168,12 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     marginBottom: 14,
     lineHeight: 18,
   },
+  temporaryMemberLink: { alignSelf: 'flex-start', paddingVertical: 8, marginTop: -6, marginBottom: 8 },
+  temporaryMemberLinkText: { color: THEME.primary, fontSize: 13, fontWeight: '800' },
+  temporaryMemberPanel: { borderTopWidth: 1, borderTopColor: THEME.border, paddingTop: 12, marginBottom: 12 },
+  temporaryMemberRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  temporaryMemberInput: { flex: 1, marginBottom: 0 },
+  temporaryMemberButton: { minHeight: 48, justifyContent: 'center' },
   friendSearchBox: {
     minHeight: 46,
     flexDirection: 'row',

@@ -11,7 +11,7 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useDeleteSettlement, useSettlementHistory } from '../../../hooks/useExpenses';
 import { useAuthStore } from '../../../store/authStore';
-import { currencySymbol } from '../../../utils/currency';
+import { currencyLabel, currencySymbol } from '../../../utils/currency';
 import { formatDate } from '../../../utils/dateTime';
 
 import { createStyles } from './history.styles';
@@ -81,7 +81,7 @@ export default function SettlementHistoryScreen() {
           <View style={styles.statusChip}>
             <Text style={styles.statusChipText}>✓ {item.status.toUpperCase()}</Text>
           </View>
-          <Text style={styles.currencyText}>{item.currency}</Text>
+          <Text style={styles.currencyText}>{currencyLabel(item.currency)}</Text>
         </View>
         {item.canDelete && (
           <TouchableOpacity

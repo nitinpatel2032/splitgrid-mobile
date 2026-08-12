@@ -12,6 +12,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { authenticateAppUnlock, isBiometricLockEnabled } from '../services/biometricLock';
 import { createStyles } from '../ui/styles/appLayout.styles';
+import { resolveNotificationDestination } from '../services/notificationNavigation';
+import { api } from '../services/api';
+
+const CHAT_REPLY_ACTION = 'reply';
+const CHAT_MARK_READ_ACTION = 'mark-read';
 
 // Initialize TanStack Query Client for API state caching
 const queryClient = new QueryClient({
@@ -31,6 +36,7 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const currentUserId = useAuthStore((state) => state.user?.id);
   const handledNotificationId = useRef<string | null>(null);
   const [queueCount, setQueueCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -100,27 +106,57 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
     const identifier = response.notification.request.identifier;
     if (handledNotificationId.current === identifier) return;
     handledNotificationId.current = identifier;
-    const data = response.notification.request.content.data as any;
-    if (data?.type === 'chat' && data.friendId) {
-      router.push({ pathname: '/(friend)/chat', params: { id: String(data.friendId), name: String(data.friendName || 'Friend') } });
-    } else if (data?.type === 'expense' && data.expenseId) {
-      router.push(`/(expense)/${String(data.expenseId)}`);
-    } else if (data?.type === 'contract' && data.contractId) {
-      router.push({ pathname: '/(contract)/[id]', params: { id: String(data.contractId) } });
-    } else if (data?.type === 'friend_request') {
+    const notificationData = response.notification.request.content.data;
+    const friendId = String(notificationData?.friendId || '');
+    const dismissNotification = () => {
+      void import('expo-notifications').then((Notifications) =>
+        Notifications.dismissNotificationAsync(identifier)
+      ).catch(() => undefined);
+    };
+    if (response.actionIdentifier === CHAT_REPLY_ACTION) {
+      const replyText = String(response.userText || '').trim();
+      if (replyText && friendId) {
+        void api.post(`/friends/${friendId}/messages`, {
+          text: replyText,
+          replyToId: notificationData?.messageId || undefined,
+        }).then(() => {
+          queryClient.invalidateQueries({ queryKey: ['friend-messages', friendId] });
+          queryClient.invalidateQueries({ queryKey: ['friends'] });
+        }).catch((error) => console.warn('Unable to send notification reply:', error));
+      }
+      dismissNotification();
+      return;
+    }
+    if (response.actionIdentifier === CHAT_MARK_READ_ACTION) {
+      if (friendId) {
+        void api.get(`/friends/${friendId}/messages`, { params: { limit: 1 } }).then(() => {
+          queryClient.invalidateQueries({ queryKey: ['friends'] });
+        }).catch((error) => console.warn('Unable to mark notification conversation as read:', error));
+      }
+      dismissNotification();
+      return;
+    }
+    const destination = resolveNotificationDestination(notificationData, currentUserId);
+    if (destination.kind === 'chat') {
+      router.push({ pathname: '/(friend)/chat', params: { id: destination.friendId, name: destination.friendName } });
+    } else if (destination.kind === 'expense') {
+      router.push('/(expense)/' + destination.expenseId);
+    } else if (destination.kind === 'project') {
+      router.push({ pathname: '/(project)/[id]', params: { id: destination.projectId } });
+    } else if (destination.kind === 'friend') {
+      router.push({ pathname: '/(friend)/[id]', params: { id: destination.friendId, source: 'friend' } });
+    } else if (destination.kind === 'friends') {
       router.push('/(tabs)/friends');
-    } else if (data?.type === 'friend_request_accepted' && data.friendId) {
-      router.push({ pathname: '/(friend)/[id]', params: { id: String(data.friendId), source: 'friend' } });
-    } else if (data?.type === 'group_invitation') {
+    } else if (destination.kind === 'group') {
+      router.push('/(group)/' + destination.groupId);
+    } else if (destination.kind === 'groups') {
       router.push('/(tabs)/dashboard');
-    } else if ((data?.type === 'payment_reminder' || data?.type === 'group_activity') && data.groupId) {
-      router.push(`/(group)/${String(data.groupId)}`);
-    } else if (data?.type === 'settlement') {
-      router.push({ pathname: '/(settlement)/history', params: data.groupId ? { groupId: String(data.groupId) } : {} });
+    } else if (destination.kind === 'settlements') {
+      router.push({ pathname: '/(settlement)/history', params: destination.groupId ? { groupId: destination.groupId } : {} });
     } else {
       router.push('/(tabs)/activity');
     }
-  }, [router]);
+  }, [currentUserId, queryClient, router]);
 
   useEffect(() => {
     if (!isAuthenticated || Constants.appOwnership === 'expo') return;
@@ -205,11 +241,11 @@ function ThemedRootLayout() {
           <Stack.Screen name="(group)/[id]" options={{ title: 'Group Details' }} />
           <Stack.Screen name="(group)/create" options={{ title: 'Create Group', presentation: 'modal' }} />
           <Stack.Screen name="(group)/report" options={{ headerShown: false }} />
-          <Stack.Screen name="(contract)/create" options={{ title: 'Create Contract', presentation: 'modal' }} />
-          <Stack.Screen name="(contract)/[id]" options={{ title: 'Contract Details' }} />
-          <Stack.Screen name="(contract)/transaction" options={{ title: 'Contract Transaction', presentation: 'modal' }} />
-          <Stack.Screen name="(contract)/manage" options={{ title: 'Manage Contract' }} />
-          <Stack.Screen name="(contract)/transactions" options={{ title: 'Contract Ledger' }} />
+          <Stack.Screen name="(project)/create" options={{ title: 'Create Project', presentation: 'modal' }} />
+          <Stack.Screen name="(project)/[id]" options={{ title: 'Project Details' }} />
+          <Stack.Screen name="(project)/transaction" options={{ title: 'Project Transaction', presentation: 'modal' }} />
+          <Stack.Screen name="(project)/manage" options={{ title: 'Manage Project' }} />
+          <Stack.Screen name="(project)/transactions" options={{ title: 'Project Ledger' }} />
           <Stack.Screen name="(expense)/[id]" options={{ title: 'Expense Details' }} />
           <Stack.Screen name="(expense)/add" options={{ title: 'Add Expense', presentation: 'modal' }} />
           <Stack.Screen name="(settlement)/add" options={{ title: 'Record Settlement', presentation: 'modal' }} />

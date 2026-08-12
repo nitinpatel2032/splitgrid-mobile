@@ -1,7 +1,7 @@
-export type ContractRole = 'owner' | 'manager' | 'accountant' | 'viewer';
-export type ContractStatus = 'draft' | 'active' | 'on_hold' | 'completed';
+export type ProjectRole = 'owner' | 'manager' | 'accountant' | 'viewer';
+export type ProjectStatus = 'active' | 'completed';
 
-export interface ContractSummary {
+export interface ProjectSummary {
   budget: number;
   received: number;
   spent: number;
@@ -16,9 +16,9 @@ export interface ContractSummary {
   spendingByPayee: Array<{ payee: string; amount: number; count: number }>;
 }
 
-export interface ContractTransaction {
+export interface ProjectTransaction {
   _id: string;
-  contractId: string;
+  projectId: string;
   type: 'received' | 'expense';
   amount: number;
   date: string;
@@ -33,25 +33,23 @@ export interface ContractTransaction {
   createdAt: string;
 }
 
-export interface Contract {
+export interface Project {
   _id: string;
   name: string;
-  clientName: string;
-  reference?: string;
   description?: string;
   budgetAmount: number;
   currency: string;
-  status: ContractStatus;
-  currentUserRole: ContractRole;
-  summary: ContractSummary;
+  status: ProjectStatus;
+  currentUserRole: ProjectRole;
+  summary: ProjectSummary;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface ContractLabourMember { _id: string; name: string; createdAt: string; }
+export interface ProjectLabourMember { _id: string; name: string; createdAt: string; }
 
-export interface ContractDetails extends Contract {
-  labourMembers: ContractLabourMember[];
-  members: Array<{ _id: string; role: ContractRole; userId: { _id: string; name: string; email: string; username?: string } }>;
-  recentTransactions: ContractTransaction[];
+export interface ProjectDetails extends Project {
+  labourMembers: ProjectLabourMember[];
+  members: Array<{ _id: string; role: ProjectRole; userId: { _id: string; name: string; email: string; username?: string } }>;
+  recentTransactions: ProjectTransaction[];
 }

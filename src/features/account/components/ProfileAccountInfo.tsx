@@ -1,4 +1,5 @@
 import React from 'react';
+import { currencyLabel } from '../../../utils/currency';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { createStyles } from '../screens/profile.styles';
@@ -144,7 +145,7 @@ export function ProfileAccountInfo({ model }: { model: ProfileAccountInfoModel }
               <Text style={styles.editLink}>{editingCurrency ? 'Cancel' : 'Change'}</Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.fieldValue}>{user?.defaultCurrency || 'INR'}</Text>
+          <Text style={styles.fieldValue}>{currencyLabel(user?.defaultCurrency)}</Text>
           {editingCurrency && (
             <View style={styles.currencyPicker}>
               {CURRENCIES.map((curr: string) => (
@@ -161,7 +162,7 @@ export function ProfileAccountInfo({ model }: { model: ProfileAccountInfoModel }
                     styles.currencyChipText,
                     user?.defaultCurrency === curr && styles.currencyChipTextActive,
                   ]}>
-                    {curr}
+                    {currencyLabel(curr)}
                   </Text>
                 </TouchableOpacity>
               ))}

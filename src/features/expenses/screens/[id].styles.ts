@@ -88,7 +88,8 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   creatorActionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    columnGap: 10,
+    rowGap: 10,
     marginTop: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -96,6 +97,8 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   recurringButton: { minHeight: 36, justifyContent: 'center', marginTop: 10, alignSelf: 'center', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: THEME.primaryBorder, backgroundColor: THEME.primarySoft },
   recurringButtonText: { color: THEME.accent, fontSize: 12, fontWeight: '800' },
   editExpenseBtn: {
+    minHeight: 36,
+    justifyContent: 'center',
     borderColor: THEME.primary,
     borderWidth: 1,
     borderRadius: 6,
@@ -108,12 +111,13 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     fontWeight: 'bold',
   },
   deleteExpenseBtn: {
+    minHeight: 36,
+    justifyContent: 'center',
     borderColor: THEME.danger,
     borderWidth: 1,
     borderRadius: 6,
     paddingVertical: 6,
     paddingHorizontal: 16,
-    marginLeft: 12,
   },
   deleteExpenseText: {
     color: THEME.danger,

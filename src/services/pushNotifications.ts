@@ -4,6 +4,10 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { api } from './api';
 
+export const CHAT_REPLY_CATEGORY = 'chat-reply';
+export const CHAT_REPLY_ACTION = 'reply';
+export const CHAT_MARK_READ_ACTION = 'mark-read';
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowAlert: true, shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
 });
@@ -18,6 +22,19 @@ export async function registerPushNotifications(): Promise<void> {
       sound: 'default',
     });
   }
+  await Notifications.setNotificationCategoryAsync(CHAT_REPLY_CATEGORY, [
+    {
+      identifier: CHAT_REPLY_ACTION,
+      buttonTitle: 'Reply',
+      textInput: { submitButtonTitle: 'Send', placeholder: 'Type a reply' },
+      options: { opensAppToForeground: false },
+    },
+    {
+      identifier: CHAT_MARK_READ_ACTION,
+      buttonTitle: 'Mark as read',
+      options: { opensAppToForeground: false },
+    },
+  ]);
   const current = await Notifications.getPermissionsAsync();
   const status = current.status === 'granted'
     ? current.status

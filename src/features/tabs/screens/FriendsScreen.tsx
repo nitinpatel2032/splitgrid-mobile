@@ -68,7 +68,6 @@ export default function FriendsScreen() {
     sendRequestMutation.mutate(identifier, {
       onSuccess: () => {
         setFriendIdentifier('');
-        Alert.alert('Request sent', `Friend request sent to ${identifier}`);
         refetchPending();
       },
       onError: (err: any) => {
@@ -82,7 +81,6 @@ export default function FriendsScreen() {
       { requestId, action },
       {
         onSuccess: () => {
-          Alert.alert('Success', `Request ${action}ed successfully!`);
           refetchFriends();
           refetchPending();
         },

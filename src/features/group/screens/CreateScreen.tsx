@@ -16,7 +16,7 @@ import { api } from '../../../services/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFriendsList } from '../../../hooks/useFriends';
 
-import { SUPPORTED_CURRENCIES } from '../../../utils/currency';
+import { currencyLabel, SUPPORTED_CURRENCIES } from '../../../utils/currency';
 import { createStyles } from './create.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 import { getRecentGroupFriendIds, rememberGroupFriends } from '../../../services/recentFriends';
@@ -45,6 +45,7 @@ export default function CreateGroupScreen() {
   const [recentFriendIds, setRecentFriendIds] = useState<string[]>([]);
   const [guestName, setGuestName] = useState('');
   const [guestMembers, setGuestMembers] = useState<string[]>([]);
+  const [showTemporaryMembers, setShowTemporaryMembers] = useState(false);
 
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -113,25 +114,15 @@ export default function CreateGroupScreen() {
         queryClient.invalidateQueries({ queryKey: ['groups'] });
 
         if (failedCount > 0) {
-          Alert.alert(
-            'Group Created',
-            `Group created! ${successCount} invitation(s) sent, ${failedCount} failed.`,
-            [{ text: 'OK', onPress: () => router.replace(newGroupId ? `/(group)/${newGroupId}` : '/(tabs)/dashboard') }]
-          );
-        } else {
-          Alert.alert('Group Created! 🎉', `${successCount} invitation(s) sent successfully.`, [
-            { text: 'Open Group', onPress: () => router.replace(`/(group)/${newGroupId}`) },
+          Alert.alert('Some invitations failed', `${successCount} sent, ${failedCount} failed.`, [
+            { text: 'OK', onPress: () => router.replace(newGroupId ? `/(group)/${newGroupId}` : '/(tabs)/dashboard') },
           ]);
+        } else {
+          router.replace(newGroupId ? `/(group)/${newGroupId}` : '/(tabs)/dashboard');
         }
       } else {
         queryClient.invalidateQueries({ queryKey: ['groups'] });
-        Alert.alert('Group Created! 🎉', 'Your group is ready.', [
-          {
-            text: 'Open Group',
-            onPress: () =>
-              router.replace(newGroupId ? `/(group)/${newGroupId}` : '/(tabs)/dashboard'),
-          },
-        ]);
+        router.replace(newGroupId ? `/(group)/${newGroupId}` : '/(tabs)/dashboard');
       }
     } catch (error: any) {
       const errorMsg = error.response?.data?.error || error.message || 'Failed to create group';
@@ -206,7 +197,7 @@ export default function CreateGroupScreen() {
               onPress={() => setBaseCurrency(curr)}
             >
               <Text style={[styles.pickerText, baseCurrency === curr && styles.pickerTextActive]}>
-                {curr}
+                {currencyLabel(curr)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -223,7 +214,7 @@ export default function CreateGroupScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.friendsCard}>
+      {false && showTemporaryMembers ? <View style={styles.friendsCard}>
         <View style={styles.friendsHeader}>
           <Text style={styles.friendsTitle}>Temporary members</Text>
           {guestMembers.length > 0 ? (
@@ -266,7 +257,7 @@ export default function CreateGroupScreen() {
             ))}
           </View>
         ) : null}
-      </View>
+      </View> : null}
       {/* Invite Friends Section */}
       <View style={styles.friendsCard}>
         <View style={styles.friendsHeader}>
@@ -280,6 +271,17 @@ export default function CreateGroupScreen() {
         <Text style={styles.friendsSubtitle}>
           Select friends to invite — they'll receive a group invitation to accept.
         </Text>
+        <TouchableOpacity style={styles.temporaryMemberLink} onPress={() => setShowTemporaryMembers((value) => !value)} accessibilityRole="button">
+          <Text style={styles.temporaryMemberLinkText}>{showTemporaryMembers ? 'Hide temporary member form' : 'Add someone without an account'}{guestMembers.length ? ` (${guestMembers.length})` : ''}</Text>
+        </TouchableOpacity>
+        {showTemporaryMembers ? <View style={styles.temporaryMemberPanel}>
+          <Text style={styles.friendsSubtitle}>Add people without a SplitGrid account. They can participate in expenses but cannot sign in.</Text>
+          <View style={styles.temporaryMemberRow}>
+            <TextInput style={[styles.input, styles.temporaryMemberInput]} placeholder="Member name" placeholderTextColor={theme.textMuted} value={guestName} onChangeText={setGuestName} onSubmitEditing={addGuest} returnKeyType="done" />
+            <TouchableOpacity style={[styles.pickerButton, styles.pickerButtonActive, styles.temporaryMemberButton]} disabled={!guestName.trim()} onPress={addGuest}><Text style={styles.pickerTextActive}>Add</Text></TouchableOpacity>
+          </View>
+          {guestMembers.length ? <View style={[styles.pickerRow, { marginTop: 12, marginBottom: 0 }]}>{guestMembers.map((guest) => <TouchableOpacity key={guest} style={[styles.pickerButton, styles.pickerButtonActive]} onPress={() => setGuestMembers((current) => current.filter((item) => item !== guest))}><Text style={styles.pickerTextActive}>{guest} ×</Text></TouchableOpacity>)}</View> : null}
+        </View> : null}
 
         {!friendsLoading && friendList.length > 0 ? (
           <View style={styles.friendSearchBox}>

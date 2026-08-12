@@ -206,6 +206,9 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 0.5,
     borderBottomColor: THEME.border,
+    columnGap: 8,
+    rowGap: 8,
+    flexWrap: 'wrap',
   },
   memberProfileTarget: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   memberAvatar: {
@@ -230,6 +233,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 2,
+    marginLeft: 4,
   },
   adminBadgeText: { color: THEME.primary, fontSize: 10, fontWeight: 'bold' },
   removeMemberButton: {
@@ -283,7 +287,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     marginBottom: 24,
   },
   addMemberTitle: { color: THEME.text, fontSize: 14, fontWeight: 'bold', marginBottom: 10 },
-  addMemberInputRow: { flexDirection: 'row' },
+  addMemberInputRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   addMemberInput: {
     flex: 1,
     backgroundColor: THEME.background,
@@ -300,7 +304,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   addMemberBtn: {
     backgroundColor: THEME.accent,
     borderRadius: 6,
-    marginLeft: 8,
     justifyContent: 'center',
     paddingHorizontal: 16,
   },

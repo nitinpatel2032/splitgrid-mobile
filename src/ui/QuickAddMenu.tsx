@@ -16,7 +16,7 @@ export function QuickAddMenu() {
     { title: 'Expense', hint: 'Add a shared group expense', icon: 'receipt-outline', path: '/(expense)/add', visible: mode !== 'contractor' && mode !== 'quick_split' },
     { title: 'Settlement', hint: 'Record money paid between members', icon: 'swap-horizontal-outline', path: '/(settlement)/add', visible: mode === 'group_expenses' || mode === 'everything' },
     { title: 'Group', hint: 'Create a shared or temporary group', icon: 'people-outline', path: '/(group)/create', visible: mode === 'group_expenses' || mode === 'everything' },
-    { title: 'Contract', hint: 'Create a client contract', icon: 'briefcase-outline', path: '/(contract)/create', visible: mode === 'contractor' || mode === 'everything' },
+    { title: 'Project', hint: 'Create a client project', icon: 'briefcase-outline', path: '/(project)/create', visible: mode === 'contractor' || mode === 'everything' },
     { title: 'Quick Split', hint: 'Split a bill without accounts', icon: 'calculator-outline', path: '/bill-splitter', visible: mode === 'quick_split' || mode === 'everything' },
   ].filter((action) => action.visible);
 

@@ -9,6 +9,8 @@ import { createStyles } from './search.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 import { ScreenHeader } from '../../../ui/ScreenHeader';
 import { getRecentItems, rememberRecentItem, type RecentItem } from '../../../services/usabilityPreferences';
+import { EmptyState } from '../../../ui/EmptyState';
+import { Ionicons } from '@expo/vector-icons';
 
 type SearchType = 'all' | 'groups' | 'expenses' | 'settlements';
 
@@ -47,7 +49,7 @@ export default function GlobalSearchScreen() {
           style={styles.input}
           value={query}
           onChangeText={setQuery}
-          placeholder="Expense, group, amount, category…"
+          placeholder="Expense, group, amount, or category"
           placeholderTextColor={theme.textMuted}
           returnKeyType="search"
         />
@@ -67,7 +69,7 @@ export default function GlobalSearchScreen() {
         ListHeaderComponent={trimmed.length < 2 && recentItems.length ? <Text style={styles.recentTitle}>Recently opened</Text> : null}
         renderItem={({ item }: any) => (
           <TouchableOpacity style={styles.result} onPress={() => openResult(item)}>
-            <View style={styles.typeIcon}><Text style={styles.typeIconText}>{item.type === 'group' ? 'G' : item.type === 'expense' ? '₹' : '✓'}</Text></View>
+            <View style={styles.typeIcon}><Ionicons name={item.type === 'group' ? 'people-outline' : item.type === 'expense' ? 'receipt-outline' : 'swap-horizontal-outline'} size={18} color={theme.primary} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.resultTitle}>{item.title}</Text>
               <Text style={styles.resultSubtitle}>{item.subtitle}</Text>
@@ -76,10 +78,7 @@ export default function GlobalSearchScreen() {
           </TouchableOpacity>
         )}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{trimmed.length < 2 ? 'Search across SplitGrid' : isFetching ? 'Searching…' : 'No matches'}</Text>
-            <Text style={styles.emptyText}>{trimmed.length < 2 ? 'Open a search result and it will appear here for faster access.' : 'Try a different word or result type.'}</Text>
-          </View>
+          <EmptyState icon="search-outline" title={trimmed.length < 2 ? 'Search across SplitGrid' : isFetching ? 'Searching...' : 'No matches'} message={trimmed.length < 2 ? 'Find groups, expenses and settlements. Recently opened results appear here.' : 'Try another word or choose All results.'} actionLabel={trimmed.length >= 2 && type !== 'all' ? 'Search all types' : undefined} onAction={trimmed.length >= 2 && type !== 'all' ? () => setType('all') : undefined} />
         }
       />
     </View>

@@ -22,10 +22,10 @@ export function GroupBalancesTab({ model }: { model: any }) {
             
             if (percentage >= 100) {
               barColor = theme.danger;
-              message = '🚨 Monthly budget limit exceeded!';
+              message = 'Monthly budget limit exceeded.';
             } else if (percentage >= 80) {
               barColor = theme.warning;
-              message = '⚠️ Approaching monthly budget limit!';
+              message = 'Approaching monthly budget limit.';
             }
 
             return (
@@ -83,7 +83,7 @@ export function GroupBalancesTab({ model }: { model: any }) {
                 <Text style={[styles.memberName, { color: nb.balance >= 0 ? theme.success : theme.danger }]}>
                   {nb.balance >= 0 ? '+' : '-'}{formatDisplayMinor(Math.abs(nb.balance), mockGroup.baseCurrency)}
                 </Text>
-                {nb.balance < 0 && nb.userId !== currentUser?.id && mockGroup.myNetBalance > 0 && (
+                {!nb.isGuest && nb.balance < 0 && nb.userId !== currentUser?.id && mockGroup.myNetBalance > 0 && (
                   <TouchableOpacity
                     style={styles.remindButton}
                     disabled={sendReminderMutation.isPending}
@@ -97,7 +97,7 @@ export function GroupBalancesTab({ model }: { model: any }) {
                           onPress: () => sendReminderMutation.mutate(
                             { toUserId: nb.userId },
                             {
-                              onSuccess: () => Alert.alert('Reminder sent', `${nb.name} has been notified.`),
+                              onSuccess: () => undefined,
                               onError: (error: any) => Alert.alert('Could not send reminder', error.response?.data?.error || error.message),
                             },
                           ),
@@ -119,7 +119,7 @@ export function GroupBalancesTab({ model }: { model: any }) {
                   <Text style={styles.settingsTitle}>Recommended Settlement Plan</Text>
                   <Text style={styles.settingsSubtitle}>{settlementPlan.transferCount} payment{settlementPlan.transferCount === 1 ? '' : 's'} will bring every balance to zero.</Text>
                 </View>
-                <View style={styles.zeroBadge}><Text style={styles.zeroBadgeText}>→ ₹0</Text></View>
+                <View style={styles.zeroBadge}><Text style={styles.zeroBadgeText}>Settled</Text></View>
               </View>
               {settlementPlan.suggestedTransfers.map((transfer: any, index: number) => (
                 <TouchableOpacity
@@ -138,7 +138,7 @@ export function GroupBalancesTab({ model }: { model: any }) {
                     },
                   })}
                 >
-                  <Text style={styles.planNames}>{transfer.fromName} → {transfer.toName}</Text>
+                  <Text style={styles.planNames}>{transfer.fromName} to {transfer.toName}</Text>
                   <Text style={styles.planAmount}>{formatDisplayMinor(transfer.amount, transfer.currency)}</Text>
                 </TouchableOpacity>
               ))}
@@ -156,12 +156,12 @@ export function GroupBalancesTab({ model }: { model: any }) {
                 })
               }
             >
-              <Text style={{ color: theme.accent, fontSize: 13, fontWeight: 'bold' }}>🧾 History</Text>
+              <Text style={{ color: theme.accent, fontSize: 13, fontWeight: 'bold' }}>History</Text>
             </TouchableOpacity>
           </View>
           {mockBalances.simplifiedDebts.length === 0 ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>Everything is fully settled! 🎉</Text>
+              <Text style={styles.emptyStateText}>Everything is fully settled.</Text>
             </View>
           ) : (
             mockBalances.simplifiedDebts.map((debt: any, index: number) => (
@@ -202,10 +202,9 @@ export function GroupBalancesTab({ model }: { model: any }) {
             ))
           )}
 
-          {/* Group Analytics Section */}
           {mockGroup.expenses && mockGroup.expenses.length > 0 && (
             <View style={{ marginTop: 24, marginBottom: 12 }}>
-              <Text style={styles.sectionTitle}>Group Analytics 📈</Text>
+              <Text style={styles.sectionTitle}>Group Analytics</Text>
 
               {/* Category Breakdown Card */}
               <View style={styles.analyticsCard}>

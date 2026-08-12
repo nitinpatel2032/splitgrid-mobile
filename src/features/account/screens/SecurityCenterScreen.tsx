@@ -88,7 +88,7 @@ export default function SecurityCenterScreen() {
     } catch (error: any) {
       const details = error.response?.data?.details;
       const owned = details
-        ? ' You still own ' + (details.ownedGroups || 0) + ' group(s) and ' + (details.ownedContracts || 0) + ' contract(s).'
+        ? ' You still own ' + (details.ownedGroups || 0) + ' group(s) and ' + (details.ownedProjects || 0) + ' project(s).'
         : '';
       Alert.alert('Account not deleted', (error.response?.data?.error || 'Failed to delete account') + owned);
       throw error;

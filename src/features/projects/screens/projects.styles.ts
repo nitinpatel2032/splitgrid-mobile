@@ -3,6 +3,10 @@ import { surfaceShadow, type Theme } from '../../../ui/theme';
 
 export const createStyles = (theme: Theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.background },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 },
+  sectionTitle: { color: theme.text, fontSize: 18, fontWeight: '900' },
+  sectionSubtitle: { color: theme.textMuted, fontSize: 11, marginTop: 2 },
+  createLink: { color: theme.accent, fontSize: 13, fontWeight: '900' },
   filterPanel: { marginBottom: 12 },
   searchBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, marginBottom: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card },
   searchInput: { flex: 1, minHeight: 42, color: theme.text, fontSize: 13 },
@@ -29,7 +33,6 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 4, backgroundColor: theme.primary },
   progressMeta: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   progressText: { color: theme.textMuted, fontSize: 10 },
-  reference: { color: theme.accent, fontSize: 10, fontWeight: '700', marginTop: 10 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { color: theme.textMuted, marginTop: 10 },
   errorTitle: { color: theme.text, fontSize: 17, fontWeight: '800' },
@@ -42,6 +45,4 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
   emptyText: { color: theme.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6 },
   emptyButton: { minHeight: 46, justifyContent: 'center', marginTop: 18, paddingHorizontal: 18, borderRadius: 11, backgroundColor: theme.primary },
   emptyButtonText: { color: theme.white, fontWeight: '900' },
-  addButton: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.primary },
-  addButtonText: { color: theme.white, fontSize: 12, fontWeight: '900' },
 });

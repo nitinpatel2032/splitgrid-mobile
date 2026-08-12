@@ -3,7 +3,7 @@ import { Switch, Text, View } from 'react-native';
 import { createStyles } from '../screens/profile.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
 
-export type NotificationPreference = 'expenseCreated' | 'settlementLogged' | 'groupInvites' | 'friendRequests' | 'messages' | 'contractActivity' | 'paymentReminders';
+export type NotificationPreference = 'expenseCreated' | 'settlementLogged' | 'groupInvites' | 'friendRequests' | 'messages' | 'projectActivity' | 'paymentReminders';
 
 const OPTIONS: Array<{ key: NotificationPreference; title: string; description: string }> = [
   { key: 'expenseCreated', title: 'Expense alerts', description: 'When someone adds an expense involving you.' },
@@ -11,7 +11,7 @@ const OPTIONS: Array<{ key: NotificationPreference; title: string; description: 
   { key: 'groupInvites', title: 'Group invitations', description: 'When someone invites you to a group.' },
   { key: 'friendRequests', title: 'Friend requests', description: 'New requests and accepted-request updates.' },
   { key: 'messages', title: 'Chat messages', description: 'Push alerts for new direct messages.' },
-  { key: 'contractActivity', title: 'Contract activity', description: 'Contract invitations and new money records.' },
+  { key: 'projectActivity', title: 'Project activity', description: 'Project invitations and new money records.' },
   { key: 'paymentReminders', title: 'Payment reminders', description: 'Reminders sent to you by group members.' },
 ];
 

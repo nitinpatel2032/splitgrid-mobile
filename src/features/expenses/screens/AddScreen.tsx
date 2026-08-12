@@ -12,12 +12,13 @@ import {
   Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../../services/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/authStore';
 import * as ImagePicker from 'expo-image-picker';
 import { currencySymbol } from '../../../utils/currency';
-import { formatDate, formatTime, parseDateTimeInput } from '../../../utils/dateTime';
+import { formatDate } from '../../../utils/dateTime';
 
 import { enqueueExpense, makeClientRequestId } from '../../../services/offlineExpenseQueue';
 import { EXPENSE_CATEGORIES } from '../../../constants/expenseCategories';
@@ -50,7 +51,6 @@ export default function AddExpenseScreen() {
   const [splitType, setSplitType] = useState<SplitType>('EQUAL');
   const [loading, setLoading] = useState(false);
   const [date, setDate] = useState<Date>(new Date());
-  const [time, setTime] = useState(formatTime(new Date()));
   const [clientRequestId] = useState(() => makeClientRequestId());
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -84,9 +84,10 @@ export default function AddExpenseScreen() {
 
   const selectedGroup = groups?.find((g: any) => g._id === selectedGroupId);
   const selectedCurrency = groupDetails?.baseCurrency || selectedGroup?.baseCurrency || 'INR';
-  const isSingleMemberGroup = selectedGroup ? selectedGroup.memberCount <= 1 : false;
-
   const members = groupDetails?.members || [];
+  const isSingleMemberGroup = members.length <= 1;
+  const memberIds = members.map((member: any) => String(getEntityId(member.id)));
+  const effectiveParticipantIds = selectedParticipantIds.length ? selectedParticipantIds : memberIds;
   const parsedAmount = parseFloat(amountStr);
   const amountMinorForValidation = Number.isFinite(parsedAmount) && parsedAmount > 0 ? Math.round(parsedAmount * 100) : 0;
   const exactTotalMinor = members.reduce((sum: number, member: any) => {
@@ -98,11 +99,11 @@ export default function AddExpenseScreen() {
     return sum + (Number.isFinite(value) && value > 0 ? value : 0);
   }, 0);
   const splitIsValid = splitType === 'EQUAL'
-    ? selectedParticipantIds.length > 0
+    ? effectiveParticipantIds.length > 0
     : splitType === 'EXACT'
       ? amountMinorForValidation > 0 && exactTotalMinor === amountMinorForValidation
       : Math.abs(percentageTotal - 100) <= 0.01;
-  const selectedDateTime = parseDateTimeInput(formatDate(date), time);
+  const selectedDateTime = Number.isNaN(date.getTime()) ? null : date;
   const formIsLocked = Boolean(groupDetails?.isClosed || groupDetails?.currentUserRole === 'viewer');
   const canSubmit = Boolean(selectedGroupId)
     && description.trim().length > 0
@@ -122,10 +123,11 @@ export default function AddExpenseScreen() {
   // Re-sync default payer and participants when the group changes or loads (only if NOT editing)
   useEffect(() => {
     if (members.length > 0 && !sourceExpenseId) {
-      const exists = members.find((m: any) => m.id === currentUserId);
-      setPayerId(exists ? currentUserId : members[0].id);
+      const exists = memberIds.includes(String(currentUserId));
+      setPayerId(exists ? String(currentUserId) : memberIds[0]);
       const groupDefault = groupDetails?.defaultSplit;
-      const defaultIds = groupDefault?.participants?.map((participant: any) => String(participant.userId)) || members.map((m: any) => m.id);
+      const configuredIds = groupDefault?.participants?.map((participant: any) => String(participant.userId)).filter((id: string) => memberIds.includes(id)) || [];
+      const defaultIds = configuredIds.length ? configuredIds : memberIds;
       setSelectedParticipantIds(defaultIds);
 
       // Reset values
@@ -162,7 +164,6 @@ export default function AddExpenseScreen() {
       if (expenseToEdit.date) {
         const parsedDate = new Date(expenseToEdit.date);
         setDate(parsedDate);
-        setTime(formatTime(parsedDate));
         setCalendarMonth(parsedDate);
       }
       
@@ -252,7 +253,6 @@ export default function AddExpenseScreen() {
       if (scan.category && scan.category !== 'other') setCategory(scan.category);
       const scannedAt = new Date();
       setDate(scannedAt);
-      setTime(formatTime(scannedAt));
       setScanningReceipt(false);
 
       const detectedAmount = typeof scan.amount === 'number' && scan.amount > 0
@@ -260,7 +260,7 @@ export default function AddExpenseScreen() {
         : 'Not detected';
       const amountStatus = amountIsReliable
         ? detectedAmount
-        : `${detectedAmount} — verify and enter manually`;
+        : `${detectedAmount} - verify and enter manually`;
       const warnings = Array.isArray(scan.warnings) && scan.warnings.length
         ? `\n\n${scan.warnings.join('\n')}`
         : '';
@@ -285,8 +285,8 @@ export default function AddExpenseScreen() {
       'Select a receipt source:',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Take Photo 📸', onPress: () => handlePickReceipt(true) },
-        { text: 'Choose from Gallery 🖼️', onPress: () => handlePickReceipt(false) },
+        { text: 'Take Photo', onPress: () => handlePickReceipt(true) },
+        { text: 'Choose from Gallery', onPress: () => handlePickReceipt(false) },
       ]
     );
   };
@@ -315,18 +315,20 @@ export default function AddExpenseScreen() {
     }
 
     const amountMinor = Math.round(val * 100);
-    const finalPayerId = payerId || currentUserId;
+    const finalPayerId = memberIds.includes(String(payerId))
+      ? String(payerId)
+      : memberIds.includes(String(currentUserId)) ? String(currentUserId) : memberIds[0];
     let participantsPayload: { userId: string; amountOwed: number; splitDetail?: number }[] = [];
 
     // Validation checks for split methods
     if (splitType === 'EQUAL') {
-      if (selectedParticipantIds.length === 0) {
+      if (effectiveParticipantIds.length === 0) {
         Alert.alert('Error', 'Please select at least one participant to split the cost with');
         return;
       }
 
-      const splitShare = Math.round(amountMinor / selectedParticipantIds.length);
-      participantsPayload = selectedParticipantIds.map((id) => ({
+      const splitShare = Math.round(amountMinor / effectiveParticipantIds.length);
+      participantsPayload = effectiveParticipantIds.map((id) => ({
         userId: id,
         amountOwed: splitShare,
       }));
@@ -396,11 +398,9 @@ export default function AddExpenseScreen() {
       if (paramExpenseId) {
         // PUT edit request
         await api.put(`/expenses/${paramExpenseId}`, payload);
-        Alert.alert('Success', 'Expense updated successfully!');
       } else {
         // POST create request
         await api.post('/expenses', payload);
-        Alert.alert('Success', 'Expense logged successfully!');
       }
 
       if (!paramExpenseId) void saveExpenseFormDefaults({ groupId: selectedGroupId, category, splitType });
@@ -563,7 +563,7 @@ export default function AddExpenseScreen() {
             <Text style={styles.dateText}>
               {formatDate(date)}
             </Text>
-            <Text style={styles.calendarIcon}>📅</Text>
+            <Ionicons name="calendar-outline" size={19} color={theme.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -576,15 +576,12 @@ export default function AddExpenseScreen() {
               <ActivityIndicator color={theme.accent} size="small" />
             ) : (
               <>
-                <Text style={styles.receiptIcon}>{receiptUrl ? '🧾' : '📎'}</Text>
+                <Ionicons name={receiptUrl ? 'receipt-outline' : 'attach-outline'} size={20} color={receiptUrl ? theme.primary : theme.textMuted} />
                 {receiptUrl && <View style={styles.receiptDot} />}
               </>
             )}
           </TouchableOpacity>
         </View>
-
-        <Text style={styles.label}>Time (HH:MM)</Text>
-        <TextInput style={styles.input} value={time} onChangeText={(value) => setTime(value.replace(/[^0-9:]/g, '').slice(0, 5))} placeholder="HH:MM" placeholderTextColor={theme.textMuted} keyboardType="numbers-and-punctuation" maxLength={5} />
 
         <ExpenseFormModals model={modalsModel} />
 
@@ -595,7 +592,7 @@ export default function AddExpenseScreen() {
             {!selectedGroupId ? 'Select a group to continue.'
               : !description.trim() ? 'Enter an expense description.'
               : amountMinorForValidation <= 0 ? 'Enter an amount greater than zero.'
-              : !selectedDateTime ? 'Enter a valid date and time.'
+              : !selectedDateTime ? 'Enter a valid date.'
               : !splitIsValid ? 'Complete the split so its total matches the expense.'
               : formIsLocked ? 'This group is read-only.'
               : 'Complete the required fields.'}

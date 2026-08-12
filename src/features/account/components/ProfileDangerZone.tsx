@@ -36,7 +36,7 @@ export function ProfileDangerZone({ onDelete, isDeleting }: { onDelete: (passwor
       <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.deleteModalCard}>
           <Text style={styles.deleteModalTitle}>Delete your account?</Text>
-          <Text style={styles.deleteModalText}>This cannot be undone. Shared expense history remains anonymized so other member balances stay correct. You must delete owned groups and contracts first.</Text>
+          <Text style={styles.deleteModalText}>This cannot be undone. Shared expense history remains anonymized so other member balances stay correct. You must delete owned groups and projects first.</Text>
 
           <Text style={styles.deleteInputLabel}>Current password</Text>
           <TextInput

@@ -13,7 +13,7 @@ export default function GroupMonthlyReportScreen() {
   const { theme } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const params = useLocalSearchParams<{ groupId: string; groupName?: string }>();
+  const params = useLocalSearchParams<{ groupId: string; groupName?: string; participantCount?: string }>();
   const [monthDate, setMonthDate] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -23,6 +23,7 @@ export default function GroupMonthlyReportScreen() {
   const money = (minor: number) => `${currencySymbol(report?.currency || 'INR')}${((minor || 0) / 100).toFixed(2)}`;
   const maxCategory = Math.max(1, ...(report?.categories || []).map((item: any) => item.amount));
   const shiftMonth = (offset: number) => setMonthDate(new Date(monthDate.getFullYear(), monthDate.getMonth() + offset, 1));
+  const participantCount = Number(params.participantCount || report?.participantCount || 0);
 
   return (
     <View style={styles.container}>
@@ -62,12 +63,14 @@ export default function GroupMonthlyReportScreen() {
             ))}
             {!report?.categories?.length && <Text style={styles.muted}>No expenses in this month.</Text>}
           </View>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Who paid</Text>
-            {(report?.contributions || []).map((item: any) => (
-              <View key={item.memberId} style={styles.personRow}><Text style={styles.barName}>{item.name}</Text><Text style={styles.barAmount}>{money(item.amount)}</Text></View>
-            ))}
-          </View>
+          {participantCount > 1 && (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Who paid</Text>
+              {(report?.contributions || []).map((item: any) => (
+                <View key={item.memberId} style={styles.personRow}><Text style={styles.barName}>{item.name}</Text><Text style={styles.barAmount}>{money(item.amount)}</Text></View>
+              ))}
+            </View>
+          )}
         </ScrollView>
       )}
     </View>

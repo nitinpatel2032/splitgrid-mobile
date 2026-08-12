@@ -12,7 +12,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
   const [renameGuest, setRenameGuest] = useState<any | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [exportFormat, setExportFormat] = useState<'csv' | 'pdf' | null>(null);
-  const { resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, groupCurrencySymbol, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen } = model;
+  const { isPersonalGroup, resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen } = model;
   return (
     <ScrollView contentContainerStyle={styles.listContent}>
 
@@ -39,7 +39,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
           </View>
         </View>
       </Modal>
-      {/* Simplify Debts Toggle */}
+      {!isPersonalGroup && (
       <View style={styles.settingsCard}>
         <View style={styles.settingsRow}>
           <View style={{ flex: 1 }}>
@@ -55,6 +55,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
           />
         </View>
       </View>
+      )}
 
       {/* Export Group Ledger */}
       <View style={[styles.settingsCard, { marginTop: 8 }]}>
@@ -81,7 +82,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
       </View>
 
       <View style={[styles.settingsCard, { marginTop: 8 }]}>
-        <TouchableOpacity style={styles.exportRow} onPress={() => router.push({ pathname: '/(group)/report', params: { groupId, groupName: mockGroup.name } })}>
+        <TouchableOpacity style={styles.exportRow} onPress={() => router.push({ pathname: '/(group)/report', params: { groupId, groupName: mockGroup.name, participantCount: String(mockGroup.members?.length || 0) } })}>
           <View style={{ flex: 1 }}>
             <Text style={styles.settingsTitle}>Monthly Reports</Text>
           </View>
@@ -94,9 +95,6 @@ export function GroupSettingsTab({ model }: { model: any }) {
         <View style={styles.settingsRow}>
           <View style={{ flex: 1, marginRight: 16 }}>
             <Text style={styles.settingsTitle}>Monthly Budget</Text>
-            <Text style={styles.settingsSubtitle}>
-              Set a monthly spending limit ({groupCurrencySymbol}).
-            </Text>
             {!isAdmin && (
               <Text style={{ color: theme.warning, fontSize: 10, marginTop: 4 }}>
                 * Only group admins can edit the budget.
@@ -131,6 +129,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
         </View>
       </View>
 
+      {!isPersonalGroup && (
       <View style={[styles.settingsCard, { marginTop: 12 }]}>
         <Text style={styles.settingsTitle}>Default Split</Text>
         <Text style={styles.settingsSubtitle}>
@@ -171,6 +170,7 @@ export function GroupSettingsTab({ model }: { model: any }) {
         </View>
         {!isAdmin && <Text style={styles.permissionHint}>Only the owner or an admin can change this setting.</Text>}
       </View>
+      )}
 
       {recurringExpenses.filter((item: any) => String(item.groupId?._id || item.groupId) === groupId).length > 0 && (
         <View style={[styles.settingsCard, { marginTop: 12 }]}>
@@ -213,9 +213,6 @@ export function GroupSettingsTab({ model }: { model: any }) {
       {isAdmin ? (
         <View style={styles.addMemberCard}>
           <Text style={styles.addMemberTitle}>Add temporary member</Text>
-          <Text style={styles.settingsSubtitle}>
-            Guests only exist in this group. They can be selected as payer or participant without creating an account.
-          </Text>
           <View style={styles.addMemberInputRow}>
             <TextInput
               style={styles.addMemberInput}

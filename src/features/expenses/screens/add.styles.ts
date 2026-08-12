@@ -140,6 +140,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   splitRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 16,
   },
   splitBtn: {
@@ -149,7 +150,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     borderColor: THEME.border,
     borderRadius: 6,
     alignItems: 'center',
-    marginHorizontal: 4,
   },
   splitBtnActive: {
     borderColor: THEME.primary,
@@ -319,6 +319,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   dateRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
+    gap: 8,
     marginBottom: 16,
   },
   submitButtonDisabled: { opacity: 0.45 },
@@ -344,13 +345,9 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     color: THEME.text,
     fontSize: 16,
   },
-  calendarIcon: {
-    fontSize: 18,
-    color: THEME.textMuted,
-  },
   receiptIconButton: {
     width: 46,
-    marginLeft: 8,
+    marginLeft: 0,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: THEME.border,
@@ -361,9 +358,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   receiptIconButtonAttached: {
     borderColor: THEME.primaryBorder,
     backgroundColor: THEME.primarySoft,
-  },
-  receiptIcon: {
-    fontSize: 19,
   },
   receiptDot: {
     position: 'absolute',
@@ -495,6 +489,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   receiptModalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    gap: 8,
     marginTop: 10,
   },
   receiptModalButton: {
@@ -509,7 +504,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     fontWeight: '700',
   },
   receiptRemoveButton: {
-    marginLeft: 8,
     borderWidth: 1,
     borderColor: THEME.danger,
     backgroundColor: 'rgba(239, 68, 68, 0.12)',

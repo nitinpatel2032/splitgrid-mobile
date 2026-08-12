@@ -82,6 +82,7 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
   methodRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 12,
   },
   methodButton: {
@@ -94,7 +95,6 @@ export const createStyles = (THEME: Theme) => StyleSheet.create({
     borderColor: THEME.border,
     borderRadius: 6,
     alignItems: 'center',
-    marginHorizontal: 4,
   },
   methodButtonActive: {
     borderColor: THEME.primary,

@@ -41,7 +41,7 @@ export default function AnalyticsScreen() {
       people: Array<{ id: string; name: string; amountsByCurrency: CurrencyAmounts }>;
     },
   });
-  const { data: contracts = [] } = useQuery<any[]>({ queryKey: ['contracts'], queryFn: async () => (await api.get('/contracts')).data.data });  const { data, isLoading, isError, refetch, isFetching } = useQuery<Analytics>({
+  const { data: projects = [] } = useQuery<any[]>({ queryKey: ['projects'], queryFn: async () => (await api.get('/projects')).data.data });  const { data, isLoading, isError, refetch, isFetching } = useQuery<Analytics>({
     queryKey: ['user-analytics', periodMonths, groupId],
     queryFn: async () => {
       const response = await api.get('/users/me/analytics', { params: { months: periodMonths, groupId: groupId === 'all' ? undefined : groupId } });
@@ -63,7 +63,7 @@ export default function AnalyticsScreen() {
   const topInsightCategory = (insightData?.categories || []).map((item) => ({ ...item, total: convertBuckets(item.amountsByCurrency) || 0 })).sort((a, b) => b.total - a.total)[0];
   const topInsightPerson = (insightData?.people || []).map((item) => ({ ...item, total: convertBuckets(item.amountsByCurrency) || 0 })).sort((a, b) => b.total - a.total)[0];
   const largestBalanceGroup = groups.map((group: any) => ({ ...group, convertedBalance: convertMinor(group.myNetBalance || 0, group.baseCurrency) })).filter((group: any) => typeof group.convertedBalance === 'number').sort((a: any, b: any) => Math.abs(b.convertedBalance) - Math.abs(a.convertedBalance))[0];
-  const contractCashPosition = contracts.map((contract: any) => convertMinor(contract.summary.received - contract.summary.spent, contract.currency)).filter((value): value is number => typeof value === 'number').reduce((sum, value) => sum + value, 0);
+  const projectCashPosition = projects.map((project: any) => convertMinor(project.summary.received - project.summary.spent, project.currency)).filter((value): value is number => typeof value === 'number').reduce((sum, value) => sum + value, 0);
   const months = (data?.monthlyTrend ?? []).map((item) => ({
     ...item,
     amount: convertBuckets(item.amountsByCurrency, item.amount) ?? 0,
@@ -123,7 +123,7 @@ export default function AnalyticsScreen() {
         <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP CATEGORY</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightCategory ? expenseCategoryDisplay(topInsightCategory.category) : 'No spending'}</Text><Text style={styles.insightMeta}>{topInsightCategory ? money(topInsightCategory.total) : 'This month'}</Text></View>
         <View style={styles.insightCard}><Text style={styles.insightLabel}>TOP PAYER</Text><Text style={styles.insightValue} numberOfLines={1}>{topInsightPerson?.name || 'No payments'}</Text><Text style={styles.insightMeta}>{topInsightPerson ? money(topInsightPerson.total) : 'This month'}</Text></View>
         <View style={styles.insightCard}><Text style={styles.insightLabel}>LARGEST OPEN BALANCE</Text><Text style={styles.insightValue} numberOfLines={1}>{largestBalanceGroup?.name || 'All settled'}</Text><Text style={styles.insightMeta}>{largestBalanceGroup ? money(Math.abs(largestBalanceGroup.convertedBalance)) : 'No unpaid balance'}</Text></View>
-        <View style={[styles.insightCard, styles.wideInsight]}><Text style={styles.insightLabel}>CONTRACT CASH POSITION</Text><Text style={[styles.insightValue, { color: contractCashPosition >= 0 ? theme.success : theme.warning }]}>{money(Math.abs(contractCashPosition))}</Text><Text style={styles.insightMeta}>{contractCashPosition >= 0 ? 'Received minus spending' : 'Spending exceeds receipts'} · {contracts.length} contract{contracts.length === 1 ? '' : 's'}</Text></View>
+        <View style={[styles.insightCard, styles.wideInsight]}><Text style={styles.insightLabel}>PROJECT CASH POSITION</Text><Text style={[styles.insightValue, { color: projectCashPosition >= 0 ? theme.success : theme.warning }]}>{money(Math.abs(projectCashPosition))}</Text><Text style={styles.insightMeta}>{projectCashPosition >= 0 ? 'Received minus spending' : 'Spending exceeds receipts'} · {projects.length} project{projects.length === 1 ? '' : 's'}</Text></View>
       </View>
       {isError ? (
         <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Could not load spending</Text><Text style={styles.emptyText}>Pull down to try again.</Text></View>

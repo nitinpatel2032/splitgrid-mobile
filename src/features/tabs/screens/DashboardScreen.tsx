@@ -14,9 +14,9 @@ import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
 import { useGroupInvitations, useRespondGroupInvitation } from '../../../hooks/useExpenses';
 import { PageHeader } from '../../../ui/PageHeader';
-import { QuickAddMenu } from '../../../ui/QuickAddMenu';
 
 import { useCurrencyConversion } from '../../../hooks/useCurrencyConversion';
+import { currencyLabel } from '../../../utils/currency';
 import { readOfflineCache, writeOfflineCache } from '../../../services/offlineCache';
 import { createStyles } from './dashboard.styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
@@ -54,7 +54,6 @@ export default function DashboardScreen() {
       { membershipId, action },
       {
         onSuccess: () => {
-          Alert.alert('Success', `Group invitation ${action}ed!`);
           refetchGroups();
           refetchInvitations();
         },
@@ -153,7 +152,7 @@ export default function DashboardScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.invitationGroupName}>{inv.group?.name || 'New Group'}</Text>
                   <Text style={styles.invitationMeta}>
-                    {inv.group?.category?.toUpperCase()} • currency: {inv.group?.baseCurrency}
+                    {inv.group?.category?.toUpperCase()} • currency: {currencyLabel(inv.group?.baseCurrency)}
                   </Text>
                 </View>
                 <View style={styles.invitationActions}>
@@ -238,7 +237,14 @@ export default function DashboardScreen() {
         )}
       </ScrollView>
 
-      <QuickAddMenu />
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Add expense"
+        style={styles.fab}
+        onPress={() => router.push('/(expense)/add')}
+      >
+        <Text style={styles.fabText}>+</Text>
+      </TouchableOpacity>
     </View>
   );
 }

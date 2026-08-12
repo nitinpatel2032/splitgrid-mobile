@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
-    "start": "set REACT_NATIVE_PACKAGER_HOSTNAME=192.168.2.69&& expo start --lan --clear",
+    "start": "expo start --lan --clear --port 8082",
     "start:tunnel": "expo start --tunnel",
     "android": "expo start --android",
     "ios": "expo start --ios",

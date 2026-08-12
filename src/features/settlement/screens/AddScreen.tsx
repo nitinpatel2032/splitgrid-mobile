@@ -70,8 +70,6 @@ export default function AddSettlementScreen() {
         notes,
       });
 
-      Alert.alert('Success', 'Repayment logged successfully!');
-      
       // Invalidate queries to refresh balance displays
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       queryClient.invalidateQueries({ queryKey: ['group-balances'] });

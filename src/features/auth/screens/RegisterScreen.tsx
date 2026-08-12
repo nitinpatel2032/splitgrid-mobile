@@ -60,7 +60,6 @@ export default function RegisterScreen() {
         phone: phone.trim() || undefined,
         acceptTerms: true,
       });
-      Alert.alert('Registration Successful', 'Verification code sent to your email.');
       router.push({ pathname: '/(auth)/verify-email', params: { email: normalizedEmail } });
     } catch (error: any) {
       const errorMsg = error.response?.data?.error || error.message || 'Registration failed';
@@ -131,8 +130,13 @@ export default function RegisterScreen() {
         />
 
         <View style={styles.legalRow}>
-          <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: acceptedLegal }} style={[styles.legalCheckbox, acceptedLegal && styles.legalCheckboxChecked]} onPress={() => setAcceptedLegal((value) => !value)}>
-            {acceptedLegal ? <Text style={styles.legalCheck}>✓</Text> : null}
+          <TouchableOpacity
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: acceptedLegal }}
+            style={[styles.legalCheckbox, acceptedLegal && styles.legalCheckboxChecked]}
+            onPress={() => setAcceptedLegal((value) => !value)}
+          >
+            {acceptedLegal ? <Text style={styles.legalCheck}>{'\u2713'}</Text> : null}
           </TouchableOpacity>
           <Text style={styles.legalText}>I agree to the <Text style={styles.legalLink} onPress={() => router.push('/terms')}>Terms & Conditions</Text> and <Text style={styles.legalLink} onPress={() => router.push('/privacy-policy')}>Privacy Policy</Text>.</Text>
         </View>

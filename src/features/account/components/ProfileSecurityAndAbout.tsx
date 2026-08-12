@@ -124,7 +124,7 @@ export function ProfileSecurityAndAbout({ model }: { model: ProfileSecurityModel
           <Text style={styles.securityCenterArrow}>{'>'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/privacy-policy')}>
-          <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Privacy Policy</Text><Text style={styles.securityCenterSubtitle}>How account, group and contract data is handled.</Text></View>
+          <View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Privacy Policy</Text><Text style={styles.securityCenterSubtitle}>How account, group and project data is handled.</Text></View>
           <Text style={styles.securityCenterArrow}>{'>'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.securityCenterButton} onPress={() => void Linking.openURL('https://splitgrid-backend.onrender.com/legal/delete-account').catch(() => Alert.alert('Unable to open deletion page'))}>

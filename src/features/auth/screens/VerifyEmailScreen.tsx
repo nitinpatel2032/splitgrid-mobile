@@ -43,7 +43,6 @@ export default function VerifyEmailScreen() {
 
       // Update Zustand Auth Store
       loginStore(user, accessToken, refreshToken);
-      Alert.alert('Success', 'Email verified successfully! Welcome to SplitGrid.');
 
       if (Array.isArray(joinedGroupIds) && joinedGroupIds.length === 1) {
         router.replace(`/(group)/${joinedGroupIds[0]}`);

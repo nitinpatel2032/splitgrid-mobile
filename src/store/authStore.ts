@@ -20,7 +20,7 @@ export interface UserProfile {
     groupInvites: boolean;
     friendRequests: boolean;
     messages: boolean;
-    contractActivity: boolean;
+    projectActivity: boolean;
     paymentReminders: boolean;
   };
   defaultSplitMethod?: 'equal' | 'exact' | 'percentage' | 'shares' | 'adjustment';

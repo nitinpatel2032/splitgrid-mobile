@@ -25,8 +25,9 @@ import { ProfileUsagePreference, type UsageMode } from '../components/ProfileUsa
 import { ProfileSecurityAndAbout } from '../components/ProfileSecurityAndAbout';
 import { ProfileAccordion } from '../components/ProfileAccordion';
 import { UI, useThemedStyles } from '../../../ui/theme';
+import { currencyLabel, SUPPORTED_CURRENCIES } from '../../../utils/currency';
 
-const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD'];
+const CURRENCIES = [...SUPPORTED_CURRENCIES];
 type AndroidVersionInfo = {
   latestVersionCode: number;
   apkUrl?: string;
@@ -68,6 +69,7 @@ export default function ProfileScreen() {
   const [editingUpi, setEditingUpi] = useState(false);
   const [upiValue, setUpiValue] = useState(user?.upiId || '');
   const [editingSplitMethod, setEditingSplitMethod] = useState(false);
+  const [openSection, setOpenSection] = useState<'personal' | 'preferences' | 'security' | null>('personal');
 
   const [changingPassword, setChangingPassword] = useState(false);
   const [currentPw, setCurrentPw] = useState('');
@@ -149,7 +151,6 @@ export default function ProfileScreen() {
       {
         onSuccess: () => {
           setEditingName(false);
-          Alert.alert('Updated', 'Your name has been updated.');
         },
         onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update'),
       }
@@ -185,7 +186,6 @@ export default function ProfileScreen() {
       {
         onSuccess: () => {
           setEditingCurrency(false);
-          Alert.alert('Updated', `Default currency set to ${curr}.`);
         },
         onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update'),
       }
@@ -199,7 +199,7 @@ export default function ProfileScreen() {
       groupInvites: true,
       friendRequests: true,
       messages: true,
-      contractActivity: true,
+      projectActivity: true,
       paymentReminders: true,
     };
     const newPrefs = {
@@ -230,7 +230,6 @@ export default function ProfileScreen() {
       {
         onSuccess: () => {
           setEditingSplitMethod(false);
-          Alert.alert('Updated', `Default split method updated to ${method.toUpperCase()}.`);
         },
         onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update settings'),
       }
@@ -247,7 +246,6 @@ export default function ProfileScreen() {
       {
         onSuccess: () => {
           setEditingUpi(false);
-          Alert.alert('Updated', 'Your UPI ID has been updated.');
         },
         onError: (err: any) => Alert.alert('Error', err.response?.data?.error || 'Failed to update UPI ID'),
       }
@@ -366,22 +364,21 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.metricDivider} />
         <View style={styles.metricBox}>
-          <Text style={styles.metricVal}>{user?.defaultCurrency || 'INR'}</Text>
+          <Text style={styles.metricVal}>{currencyLabel(user?.defaultCurrency)}</Text>
           <Text style={styles.metricLabel}>Currency</Text>
         </View>
       </View>
 
-      <ProfileAccordion title="Personal details" subtitle="Name, username, phone and payment defaults">
+      <ProfileAccordion title="Personal details" subtitle="Edit profile, currency and payment defaults" icon="person-outline" open={openSection === 'personal'} onToggle={() => setOpenSection((value) => value === 'personal' ? null : 'personal')}>
         <ProfileAccountInfo model={accountModel} />
       </ProfileAccordion>
 
-      <ProfileAccordion title="App preferences" subtitle="Primary use and notification choices">
+      <ProfileAccordion title="App preferences" subtitle="Choose app layout and notification alerts" icon="options-outline" open={openSection === 'preferences'} onToggle={() => setOpenSection((value) => value === 'preferences' ? null : 'preferences')}>
         <ProfileUsagePreference user={user} isUpdating={updateProfileMutation.isPending} onSelect={handleSelectUsageMode} />
         <ProfileNotificationPreferences model={preferencesModel} />
       </ProfileAccordion>
 
-      {user?.platformRole ? <View style={styles.section}><Text style={styles.sectionTitle}>Platform administration</Text><TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/platform-admin')}><View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Open administration</Text><Text style={styles.securityCenterSubtitle}>{user.platformRole} access - users, system totals and audit history</Text></View><Text style={styles.securityCenterArrow}>{'>'}</Text></TouchableOpacity></View> : null}
-      <ProfileAccordion title="Security, appearance & about" subtitle="Theme, password, devices and app information">
+      <ProfileAccordion title="Security, appearance & about" subtitle="Theme, password, devices, legal and updates" icon="shield-checkmark-outline" open={openSection === 'security'} onToggle={() => setOpenSection((value) => value === 'security' ? null : 'security')}>
         <ProfileSecurityAndAbout model={securityModel} />
       </ProfileAccordion>
 
@@ -390,6 +387,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
       </View>
+      {user?.platformRole ? <View style={styles.section}><Text style={styles.sectionTitle}>Platform administration</Text><TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/platform-admin')}><View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Open administration</Text><Text style={styles.securityCenterSubtitle}>{user.platformRole} access - user management and audit history</Text></View><Text style={styles.securityCenterArrow}>{'>'}</Text></TouchableOpacity></View> : null}
     </ScrollView>
   );
 }
