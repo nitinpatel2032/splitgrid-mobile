@@ -16,7 +16,7 @@
     "axios": "^1.6.8",
     "babel-preset-expo": "~54.0.10",
     "engine.io-client": "^6.6.6",
-    "expo": "^54.0.36",
+    "expo": "^57.0.11",
     "expo-asset": "~12.0.13",
     "expo-build-properties": "~1.0.10",
     "expo-constants": "~18.0.13",
