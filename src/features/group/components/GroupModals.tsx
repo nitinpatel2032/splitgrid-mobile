@@ -66,7 +66,8 @@ export function PermanentDeleteGroupModal({ visible, groupName, confirmation, pe
         <View style={styles.permanentDeleteModal}>
           <Text style={styles.permanentDeleteTitle}>Permanently delete group?</Text>
           <Text style={styles.permanentDeleteWarning}>This cannot be undone. All expenses, settlements, comments, invitations, members and activity for this group will be removed from the database.</Text>
-          <Text style={styles.confirmationLabel}>Type <Text style={styles.confirmationName}>{groupName}</Text> to confirm</Text>
+          <Text style={styles.confirmationLabel}>Type exactly (case-sensitive):</Text>
+          <Text style={styles.confirmationName}>{groupName}</Text>
           <TextInput style={styles.confirmationInput} value={confirmation} onChangeText={onConfirmationChange} placeholder={groupName} placeholderTextColor={theme.textMuted} autoCapitalize="none" autoCorrect={false} editable={!pending} />
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.modalCancelButton} disabled={pending} onPress={onCancel}><Text style={styles.modalCancelText}>Cancel</Text></TouchableOpacity>

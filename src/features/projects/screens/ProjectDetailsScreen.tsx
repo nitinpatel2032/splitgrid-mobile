@@ -53,6 +53,7 @@ export default function ProjectDetailsScreen() {
       canWrite={canWrite}
       canManage={canManage}
       styles={styles}
+      iconColor={theme.primary}
       onReceive={() => openEntry('received')}
       onSpend={() => openEntry('expense')}
       onLedger={openLedger}

@@ -42,9 +42,10 @@ export function normalizeNotificationData(value: unknown): UnknownRecord {
   return { ...root, ...nested, ...activity, ...entity };
 }
 
-function resolveChat(data: UnknownRecord, currentUserId?: string | null): NotificationDestination | null {
+export function resolveChatNotification(dataValue: unknown, currentUserId?: string | null): Extract<NotificationDestination, { kind: 'chat' }> | null {
+  const data = normalizeNotificationData(dataValue);
   const message = asRecord(data.message);
-  const candidates = [data.friendId, data.senderId, data.userId, message.senderId, message.receiverId]
+  const candidates = [data.friendId, data.senderId, data.receiverId, data.userId, message.senderId, message.receiverId]
     .map(asId)
     .filter((id): id is string => Boolean(id));
   const friendId = candidates.find((id) => !currentUserId || id !== String(currentUserId));
@@ -60,7 +61,7 @@ export function resolveNotificationDestination(dataValue: unknown, currentUserId
   const entityId = asId(data.entityId);
 
   if (['chat', 'message', 'friend_message', 'chat_message'].includes(type)) {
-    return resolveChat(data, currentUserId) ?? { kind: 'friends' };
+    return resolveChatNotification(data, currentUserId) ?? { kind: 'friends' };
   }
 
   if (['expense_deleted', 'expense_restored'].includes(type)) return { kind: 'activity' };

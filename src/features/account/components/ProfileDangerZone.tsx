@@ -54,15 +54,15 @@ export function ProfileDangerZone({ onDelete, isDeleting }: { onDelete: (passwor
           <Text style={styles.deleteInputLabel}>Confirmation</Text>
           <TextInput
             style={styles.deleteInput}
-            placeholder="Type DELETE"
+            placeholder="DELETE"
             placeholderTextColor={theme.textMuted}
             autoCapitalize="characters"
             autoCorrect={false}
             value={confirmation}
-            onChangeText={(value) => setConfirmation(value.toUpperCase())}
+            onChangeText={setConfirmation}
             editable={!isDeleting}
           />
-          <Text style={styles.deleteInputHint}>Enter DELETE exactly to enable permanent deletion.</Text>
+          <Text style={styles.deleteInputHint}>Type exactly (case-sensitive): DELETE</Text>
 
           <View style={styles.deleteModalActions}>
             <TouchableOpacity style={styles.deleteCancelButton} onPress={close} disabled={isDeleting}><Text style={styles.deleteCancelText}>Cancel</Text></TouchableOpacity>

@@ -27,12 +27,12 @@ export async function registerPushNotifications(): Promise<void> {
       identifier: CHAT_REPLY_ACTION,
       buttonTitle: 'Reply',
       textInput: { submitButtonTitle: 'Send', placeholder: 'Type a reply' },
-      options: { opensAppToForeground: false },
+      options: { opensAppToForeground: true },
     },
     {
       identifier: CHAT_MARK_READ_ACTION,
       buttonTitle: 'Mark as read',
-      options: { opensAppToForeground: false },
+      options: { opensAppToForeground: true },
     },
   ]);
   const current = await Notifications.getPermissionsAsync();

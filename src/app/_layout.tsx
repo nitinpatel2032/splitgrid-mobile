@@ -12,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { authenticateAppUnlock, isBiometricLockEnabled } from '../services/biometricLock';
 import { createStyles } from '../ui/styles/appLayout.styles';
-import { resolveNotificationDestination } from '../services/notificationNavigation';
+import { resolveChatNotification, resolveNotificationDestination } from '../services/notificationNavigation';
 import { api } from '../services/api';
 
 const CHAT_REPLY_ACTION = 'reply';
@@ -37,7 +37,7 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const currentUserId = useAuthStore((state) => state.user?.id);
-  const handledNotificationId = useRef<string | null>(null);
+  const handledNotificationResponses = useRef(new Set<string>());
   const [queueCount, setQueueCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [appLocked, setAppLocked] = useState(false);
@@ -104,14 +104,27 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
 
   const handleNotificationResponse = useCallback((response: any) => {
     const identifier = response.notification.request.identifier;
-    if (handledNotificationId.current === identifier) return;
-    handledNotificationId.current = identifier;
+    const responseKey = `${identifier}:${response.actionIdentifier || 'default'}`;
+    if (handledNotificationResponses.current.has(responseKey)) return;
+    handledNotificationResponses.current.add(responseKey);
     const notificationData = response.notification.request.content.data;
-    const friendId = String(notificationData?.friendId || '');
+    const chat = resolveChatNotification(notificationData, currentUserId);
+    const friendId = chat?.friendId || '';
     const dismissNotification = () => {
       void import('expo-notifications').then((Notifications) =>
-        Notifications.dismissNotificationAsync(identifier)
+        Promise.allSettled([
+          Notifications.dismissNotificationAsync(identifier),
+          Notifications.clearLastNotificationResponseAsync(),
+        ])
       ).catch(() => undefined);
+    };
+    const markConversationRead = async () => {
+      if (!friendId) return;
+      const result = await api.put(`/friends/${friendId}/messages/read`);
+      const unread = Number(result.data?.data?.totalUnreadCount || 0);
+      const Notifications = await import('expo-notifications');
+      await Notifications.setBadgeCountAsync(unread).catch(() => undefined);
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
     };
     if (response.actionIdentifier === CHAT_REPLY_ACTION) {
       const replyText = String(response.userText || '').trim();
@@ -119,9 +132,9 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
         void api.post(`/friends/${friendId}/messages`, {
           text: replyText,
           replyToId: notificationData?.messageId || undefined,
-        }).then(() => {
+        }).then(async () => {
+          await markConversationRead();
           queryClient.invalidateQueries({ queryKey: ['friend-messages', friendId] });
-          queryClient.invalidateQueries({ queryKey: ['friends'] });
         }).catch((error) => console.warn('Unable to send notification reply:', error));
       }
       dismissNotification();
@@ -129,16 +142,15 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
     }
     if (response.actionIdentifier === CHAT_MARK_READ_ACTION) {
       if (friendId) {
-        void api.get(`/friends/${friendId}/messages`, { params: { limit: 1 } }).then(() => {
-          queryClient.invalidateQueries({ queryKey: ['friends'] });
-        }).catch((error) => console.warn('Unable to mark notification conversation as read:', error));
+        void markConversationRead().catch((error) => console.warn('Unable to mark notification conversation as read:', error));
       }
       dismissNotification();
       return;
     }
     const destination = resolveNotificationDestination(notificationData, currentUserId);
+    dismissNotification();
     if (destination.kind === 'chat') {
-      router.push({ pathname: '/(friend)/chat', params: { id: destination.friendId, name: destination.friendName } });
+      router.navigate({ pathname: '/(friend)/chat', params: { id: destination.friendId, name: destination.friendName } });
     } else if (destination.kind === 'expense') {
       router.push('/(expense)/' + destination.expenseId);
     } else if (destination.kind === 'project') {
@@ -146,7 +158,7 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
     } else if (destination.kind === 'friend') {
       router.push({ pathname: '/(friend)/[id]', params: { id: destination.friendId, source: 'friend' } });
     } else if (destination.kind === 'friends') {
-      router.push('/(tabs)/friends');
+      router.navigate({ pathname: '/(tabs)/friends', params: { source: 'notification' } });
     } else if (destination.kind === 'group') {
       router.push('/(group)/' + destination.groupId);
     } else if (destination.kind === 'groups') {
@@ -159,14 +171,17 @@ function AppWrapper({ children }: { children: React.ReactNode }) {
   }, [currentUserId, queryClient, router]);
 
   useEffect(() => {
-    if (!isAuthenticated || Constants.appOwnership === 'expo') return;
+    if (!isAuthenticated) return;
     let active = true;
     let notificationSubscription: { remove: () => void } | undefined;
     let appStateSubscription: { remove: () => void } | undefined;
 
     void Promise.all([import('expo-notifications'), import('../services/pushNotifications')]).then(([Notifications, push]) => {
       if (!active) return;
-      const register = () => void push.registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
+      const register = () => {
+        if (Constants.appOwnership === 'expo') return;
+        void push.registerPushNotifications().catch((error) => console.warn('Push registration failed:', error));
+      };
       register();
       appStateSubscription = AppState.addEventListener('change', (state) => {
         if (state === 'active') register();

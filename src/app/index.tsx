@@ -27,9 +27,18 @@ export default function IndexScreen() {
       router.replace('/(auth)/login');
       return;
     }
-    void getLastMenuPath(usageMode).then((path) => {
+    void (async () => {
+      try {
+        const Notifications = await import('expo-notifications');
+        // Notification navigation is handled by the root listener. Do not let
+        // last-menu restoration replace its cold-start destination.
+        if (await Notifications.getLastNotificationResponseAsync()) return;
+      } catch {
+        // Notification APIs may be unavailable in unsupported development clients.
+      }
+      const path = await getLastMenuPath(usageMode);
       if (!cancelled) router.replace(path);
-    });
+    })();
     return () => {
       cancelled = true;
     };

@@ -8,6 +8,8 @@ import {
   ScrollView,
   Share,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { currencyLabel, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, SupportedCurrency } from '../../../utils/currency';
 
@@ -146,7 +148,7 @@ export default function BillSplitterScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
           <Text style={styles.label}>Currency</Text>
@@ -268,6 +270,6 @@ export default function BillSplitterScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

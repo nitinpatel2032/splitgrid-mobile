@@ -8,6 +8,7 @@ import {
   Alert,
   Linking,
   Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
@@ -335,6 +336,7 @@ export default function ProfileScreen() {
   const securityModel = { router, changingPassword, setChangingPassword, currentPw, setCurrentPw, newPw, setNewPw, confirmPw, setConfirmPw, handleChangePassword, changePasswordMutation, appVersion, installedVersionCode, updateAvailable, handleAppUpdate, androidVersion, checkForUpdate, checkingUpdate };
 
   return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ paddingBottom: UI.tabBarHeight + insets.bottom + 24 }}
@@ -389,5 +391,6 @@ export default function ProfileScreen() {
       </View>
       {user?.platformRole ? <View style={styles.section}><Text style={styles.sectionTitle}>Platform administration</Text><TouchableOpacity style={styles.securityCenterButton} onPress={() => router.push('/platform-admin')}><View style={{ flex: 1 }}><Text style={styles.securityCenterTitle}>Open administration</Text><Text style={styles.securityCenterSubtitle}>{user.platformRole} access - user management and audit history</Text></View><Text style={styles.securityCenterArrow}>{'>'}</Text></TouchableOpacity></View> : null}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

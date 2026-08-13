@@ -10,6 +10,8 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -280,7 +282,8 @@ export default function ExpenseDetailsScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       {/* Banner */}
       <View style={styles.banner}>
         <Text style={styles.description}>{resolvedExpense.description}</Text>
@@ -355,5 +358,6 @@ export default function ExpenseDetailsScreen() {
 
       <ExpenseDetailsModals model={modalsModel} />
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

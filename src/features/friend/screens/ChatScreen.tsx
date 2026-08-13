@@ -124,7 +124,7 @@ export default function FriendChatScreen() {
     setActionMessage(message);
   };
 
-  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
     <Stack.Screen options={{
       title: friendName,
       headerRight: () => <View style={styles.headerActions}><TouchableOpacity onPress={() => { setSearchOpen((value) => !value); setSearchText(''); }}><Text style={styles.headerSearch}>{searchOpen ? 'Close' : 'Search'}</Text></TouchableOpacity><TouchableOpacity disabled={clearChat.isPending || messages.length === 0} onPress={() => Alert.alert('Clear chat?', `This removes all messages with ${friendName} from your view only. It will not clear their chat.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => clearChat.mutate() }])}><Text style={[styles.headerClear, (clearChat.isPending || messages.length === 0) && styles.headerDisabled]}>{clearChat.isPending ? 'Clearing...' : 'Clear'}</Text></TouchableOpacity></View>,

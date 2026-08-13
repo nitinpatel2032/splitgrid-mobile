@@ -1,6 +1,6 @@
 import { formatDate } from '../../../utils/dateTime';
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { createStyles } from '../screens/[id].styles';
 import { useAppTheme, useThemedStyles } from '../../../ui/theme';
@@ -14,7 +14,8 @@ export function GroupSettingsTab({ model }: { model: any }) {
   const [exportFormat, setExportFormat] = useState<'csv' | 'pdf' | null>(null);
   const { isPersonalGroup, resolvedSimplifyDebts, handleToggleSimplifyDebts, updateSettingsMutation, isAdmin, handleExportCSV, handleExportPDF, router, groupId, mockGroup, budgetValue, setBudgetValue, handleSaveBudget, recurringExpenses, updateRecurringMutation, deleteRecurringMutation, openMemberProfile, handleMemberLongPress, isOwner, currentUser, updateMemberRoleMutation, handleChangeRole, removeMemberMutation, pendingInvitations, cancelInvitationMutation, refetchPending, newMemberEmail, setNewMemberEmail, handleAddMember, addMemberMutation, newGuestName, setNewGuestName, handleAddGuest, addGuestMutation, removeGuestMutation, renameGuestMutation, handleRemoveGuest, invitationMessage, setInvitationMessage, setGroupClosedMutation, handleLeaveGroup, leaveGroupMutation, handleDeleteGroup, deleteGroupMutation, setPermanentDeleteConfirmation, setPermanentDeleteOpen } = model;
   return (
-    <ScrollView contentContainerStyle={styles.listContent}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <ScrollView contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
 
       <Modal visible={exportFormat !== null} transparent animationType="fade" onRequestClose={() => setExportFormat(null)}>
         <View style={styles.modalBackdrop}>
@@ -526,5 +527,6 @@ export function GroupSettingsTab({ model }: { model: any }) {
           </View>
         </View>
       </Modal>    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

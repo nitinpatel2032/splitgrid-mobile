@@ -71,7 +71,7 @@ export default function AddTransactionScreen() {
     else addTransaction.mutate(input, options);
   };
 
-  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={80}>
+  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={[styles.typeBanner, isExpense ? styles.expenseBanner : styles.receivedBanner]}>
         <View style={styles.typeIcon}><Ionicons name={isExpense ? 'arrow-up-outline' : 'arrow-down-outline'} size={18} color={isExpense ? theme.warning : theme.success} /></View>
