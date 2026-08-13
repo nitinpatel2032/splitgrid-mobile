@@ -12,7 +12,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
     "@expo/vector-icons": "^15.0.3",
-    "@tanstack/react-query": "^5.28.14",
+    "@tanstack/react-query": "^5.101.4",
     "axios": "^1.6.8",
     "babel-preset-expo": "~54.0.10",
     "engine.io-client": "^6.6.6",
